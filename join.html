@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10232e">
+  <meta name="description" content="Join the student anti-corruption interviewing project.">
+  <title>SIFT Project | Join</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="join">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="SIFT Project home"><span class="brand-mark" aria-hidden="true">S</span><span>SIFT Project</span></a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="index.html">Mission</a>
+      <a href="join.html" aria-current="page">Join</a>
+      <a href="map.html">Map</a>
+    </nav>
+  </header>
+  <main id="main" class="form-page">
+    <div class="page-intro">
+      <p class="eyebrow">Take part</p>
+      <h1>Join SIFT Project.</h1>
+      <p>Tell us what you’d like to explore. We only ask for the information needed to coordinate the work.</p>
+    </div>
+    <form id="member-form" class="member-form" novalidate>
+      <div class="form-section-title"><span>01</span><h2>About you</h2></div>
+      <div class="form-grid">
+        <label class="field"><span>First name <b aria-hidden="true">*</b></span><input name="firstName" autocomplete="given-name" maxlength="40" required></label>
+        <label class="field"><span>Last initial <b aria-hidden="true">*</b></span><input name="lastInitial" maxlength="1" autocapitalize="characters" required aria-describedby="initial-hint"><small id="initial-hint">One letter only.</small></label>
+        <label class="field"><span>Grade <b aria-hidden="true">*</b></span><select name="grade" required><option value="">Choose grade</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+        <label class="field"><span>Area of study / specialty <b aria-hidden="true">*</b></span><select name="specialty" id="specialty" required>
+          <option value="">Choose an area</option><option>History</option><option>Political science</option><option>Journalism</option><option>Economics</option><option>Law</option><option>Languages</option><option>Research / fact-checking</option><option value="Other">Other</option>
+        </select></label>
+        <label class="field hidden-field" id="specialty-other-wrap"><span>Other specialty <b aria-hidden="true">*</b></span><input name="specialtyOther" id="specialty-other" maxlength="60" disabled></label>
+        <fieldset class="field interest-field"><legend>Interest level <b aria-hidden="true">*</b></legend><p class="field-hint">1 = curious, 5 = very interested</p><div class="rating-options" role="radiogroup" aria-label="Interest level from 1 to 5">
+          <label><input type="radio" name="interestLevel" value="1" required><span>1</span></label><label><input type="radio" name="interestLevel" value="2"><span>2</span></label><label><input type="radio" name="interestLevel" value="3"><span>3</span></label><label><input type="radio" name="interestLevel" value="4"><span>4</span></label><label><input type="radio" name="interestLevel" value="5"><span>5</span></label>
+        </div></fieldset>
+      </div>
+      <div class="form-section-title"><span>02</span><h2>What you want to explore</h2></div>
+      <div class="form-grid">
+        <label class="field"><span>First-choice region <b aria-hidden="true">*</b></span><select name="firstChoiceRegion" data-region-select required><option value="">Loading regions…</option></select></label>
+        <label class="field"><span>Second-choice region <b aria-hidden="true">*</b></span><select name="secondChoiceRegion" data-region-select required><option value="">Loading regions…</option></select></label>
+        <label class="field field-wide"><span>Why are you interested? <b aria-hidden="true">*</b></span><textarea name="whyInterested" rows="4" maxlength="300" required aria-describedby="why-count"></textarea><small id="why-count">0 / 300</small></label>
+      </div>
+      <div class="form-section-title"><span>03</span><h2>Consent</h2></div>
+      <label class="consent-field"><input name="consent" type="checkbox" required><span>I understand that interviews require voluntary, informed consent and that the project focuses on public figures and documented cases. <b aria-hidden="true">*</b></span></label>
+      <p class="privacy-note">Please do not enter anyone else’s private information. We do not collect last names, email addresses, phone numbers, or home addresses.</p>
+      <div class="form-actions"><button class="button button-primary" type="submit">Send response <span aria-hidden="true">→</span></button><p id="form-status" class="form-status" role="status" aria-live="polite"></p></div>
+    </form>
+  </main>
+  <footer class="site-footer"><span>SIFT Project</span></footer>
+</body>
+</html>

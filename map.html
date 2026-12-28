@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10232e">
+  <meta name="description" content="Explore SIFT Project regions, members, and interview work.">
+  <title>SIFT Project | Map</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-page="map">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="SIFT Project home"><span class="brand-mark" aria-hidden="true">S</span><span>SIFT Project</span></a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="index.html">Mission</a>
+      <a href="join.html">Join</a>
+      <a href="map.html" aria-current="page">Map</a>
+    </nav>
+  </header>
+  <main id="main" class="map-page">
+    <div class="map-heading"><div><p class="eyebrow">Research areas</p><h1>SIFT Project map</h1></div><p>Select a highlighted country to see its region, team, and current work.</p></div>
+    <div class="map-layout">
+      <section class="map-visual" aria-label="Interactive project regions">
+        <div class="map-toolbar"><span class="map-caption">COUNTRY BOUNDARIES <span> / </span> 05 REGIONS</span><div class="zoom-controls" aria-label="Map controls"><button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" id="zoom-reset" title="Reset view">↺ <span>Reset view</span></button></div></div>
+        <svg id="world-map" role="group" aria-label="World map with five interactive research regions"><g id="map-content"></g></svg>
+        <div id="map-tooltip" class="map-tooltip" role="tooltip" hidden></div>
+        <div class="map-legend"><span class="legend-dot"></span><span>Highlighted countries belong to a SIFT region</span><span class="legend-hint">Scroll or pinch to zoom · drag to pan</span></div>
+      </section>
+      <aside class="region-panel" id="region-panel" aria-live="polite" aria-label="Selected region details">
+        <div class="panel-empty"><span class="panel-number">REGION / 00</span><h2>Choose a region</h2><p>Select a highlighted country to see regional details.</p><span class="panel-rule"></span><p class="panel-small">Map boundaries follow Natural Earth country data.</p></div>
+      </aside>
+    </div>
+  </main>
+  <footer class="site-footer"><span>SIFT Project</span></footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "south-america",
+    "name": "South America",
+    "color": "#2f7e82",
+    "description": "Placeholder: Add a concise, reviewed introduction to the South America region.",
+    "countries": ["ARG", "BOL", "BRA", "CHL", "COL", "ECU", "GUY", "PRY", "PER", "SUR", "URY", "VEN"],
+    "placeholder": true,
+    "sampleMembers": [{ "firstName": "Jordan", "lastInitial": "L", "specialty": "History", "region": "south-america" }],
+    "historyOverview": {
+      "title": "History Overview (5 pages)",
+      "description": "Placeholder: Prepare a five-page overview of the region's political and historical context.",
+      "docUrl": "#"
+    },
+    "interviewees": [
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" },
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" }
+    ]
+  },
+  {
+    "id": "india",
+    "name": "India",
+    "color": "#c7793a",
+    "description": "Placeholder: Add a concise, reviewed introduction to the India region.",
+    "countries": ["IND"],
+    "placeholder": true,
+    "sampleMembers": [{ "firstName": "Avery", "lastInitial": "M", "specialty": "Political science", "region": "india" }],
+    "historyOverview": {
+      "title": "History Overview (5 pages)",
+      "description": "Placeholder: Prepare a five-page overview of India's political and historical context.",
+      "docUrl": "#"
+    },
+    "interviewees": [
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" },
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" }
+    ]
+  },
+  {
+    "id": "north-africa",
+    "name": "North Africa",
+    "color": "#82689c",
+    "description": "Placeholder: Add a concise, reviewed introduction to the North Africa region.",
+    "countries": ["DZA", "EGY", "LBY", "MAR", "TUN", "ESH", "SDN"],
+    "placeholder": true,
+    "sampleMembers": [{ "firstName": "Morgan", "lastInitial": "R", "specialty": "Journalism", "region": "north-africa" }],
+    "historyOverview": {
+      "title": "History Overview (5 pages)",
+      "description": "Placeholder: Prepare a five-page overview of North Africa's political and historical context.",
+      "docUrl": "#"
+    },
+    "interviewees": [
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" },
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" }
+    ]
+  },
+  {
+    "id": "southeast-asia",
+    "name": "Southeast Asia",
+    "color": "#39759b",
+    "description": "Placeholder: Add a concise, reviewed introduction to the Southeast Asia region.",
+    "countries": ["BRN", "KHM", "IDN", "LAO", "MYS", "MMR", "PHL", "SGP", "THA", "TLS", "VNM"],
+    "placeholder": true,
+    "sampleMembers": [{ "firstName": "Riley", "lastInitial": "K", "specialty": "Economics", "region": "southeast-asia" }],
+    "historyOverview": {
+      "title": "History Overview (5 pages)",
+      "description": "Placeholder: Prepare a five-page overview of Southeast Asia's political and historical context.",
+      "docUrl": "#"
+    },
+    "interviewees": [
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" },
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" }
+    ]
+  },
+  {
+    "id": "eastern-europe",
+    "name": "Eastern Europe",
+    "color": "#ad4d3e",
+    "description": "Placeholder: Add a concise, reviewed introduction to the Eastern Europe region.",
+    "countries": ["POL", "UKR", "BLR", "MDA", "ROU", "BGR", "HUN", "SVK", "CZE"],
+    "placeholder": true,
+    "sampleMembers": [{ "firstName": "Casey", "lastInitial": "T", "specialty": "Research / fact-checking", "region": "eastern-europe" }],
+    "historyOverview": {
+      "title": "History Overview (5 pages)",
+      "description": "Placeholder: Prepare a five-page overview of Eastern Europe's political and historical context.",
+      "docUrl": "#"
+    },
+    "interviewees": [
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" },
+      { "name": "[Interviewee Name - placeholder]", "role": "[Role/Title]", "status": "Not started", "notesUrl": "#" }
+    ]
+  }
+]

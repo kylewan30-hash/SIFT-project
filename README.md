@@ -1,0 +1,131 @@
+# SIFT Project
+
+A three-page static website for a high-school anti-corruption interviewing project. It uses plain HTML, CSS, vanilla JavaScript, and D3.js for the map; there is no build step or framework.
+
+## Run locally
+
+The pages load JSON with `fetch`, so open the folder through a local HTTP server rather than directly as `file://`.
+
+1. Open a terminal in this project folder.
+2. Run `python -m http.server 8000`.
+3. Visit `http://localhost:8000`.
+
+Stop the server with Ctrl+C. You can also use any static file server.
+
+## Edit mission content
+
+All mission-page copy, including section labels and the call to action, is in `data/content.json`.
+
+## Region data and map
+
+- `data/regions.json` defines each region's `id`, `name`, `color`, placeholder `description`, ISO alpha-3 `countries`, `historyOverview`, `interviewees`, and fictional `sampleMembers` for map fallback.
+- Country codes match the `ISO_A3` property in `data/countries.geojson`. To change a region's coverage, edit its `countries` array in `data/regions.json`; use only codes present in the local GeoJSON. A country should be assigned to only one region.
+- The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. D3.js itself loads from its CDN.
+- Region descriptions, history text, Google Doc URLs, interviewee names, roles, statuses, and notes URLs are placeholders. Replace them with reviewed content and real document links before publishing. Interview status values should be `Not started`, `Scheduled`, or `Completed`.
+- `sampleMembers` keeps the map populated when the published roster is blank or unavailable. Replace or remove the fictional names before launch. The public CSV region column should use the region `id` (for example `north-africa`) or the displayed region name.
+
+## Connect the member questionnaire
+
+1. Create a Google Sheet with a `Members` tab for the public roster. For the form-response sheet, use these columns: `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `consent`, `submittedAt`.
+2. In the response spreadsheet, choose **Extensions > Apps Script** and paste the script below into the editor. Set `RESPONSE_SPREADSHEET_ID` to the ID in that spreadsheet's URL (the text between `/d/` and `/edit`).
+3. In Apps Script, choose **Deploy > New deployment > Web app**. Set **Execute as** to your account and select an access level that permits your intended student users to submit. Review your school’s privacy rules before making the deployment available. Authorize and deploy it.
+4. Open the deployed `/exec` URL in a browser. The health check should return JSON with `"ok": true`. If it returns `"ok": false`, verify the spreadsheet ID and that the deployment owner can edit that spreadsheet.
+5. After changing Apps Script code, update the deployment to a **New version** in **Deploy > Manage deployments**. Copy its web app URL ending in `/exec` into `CONFIG.FORM_ENDPOINT` at the top of `app.js` if the URL changed.
+6. To publish the separate `Members` roster as CSV, open that spreadsheet and choose **File > Share > Publish to web**. Select only the `Members` sheet and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`.
+7. Publish only the roster columns `firstName`, `lastInitial`, `specialty`, and `region`. Do not include grades, interest levels, questionnaire answers, consent records, contact details, or other sensitive columns in the public roster. The sample roster already contains fictional first names and initials; remove or replace them before launch.
+
+The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `region`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, empty, or unavailable, the map displays the fictional sample members from `data/regions.json`.
+
+## Google Apps Script receiver
+
+This example appends each form submission to the explicitly selected spreadsheet. It accepts JSON sent as plain text, which avoids a browser preflight request. Its GET health check verifies spreadsheet access without adding a row. Deploy it only in a way that matches your school’s policies, and restrict spreadsheet access to the project coordinator.
+
+```javascript
+// Set this to the ID from the private response spreadsheet's URL.
+var RESPONSE_SPREADSHEET_ID = '1KYenm74PWlCp4CDQevNX7SRP-gqhwa2V6rS4Qpfj19k';
+
+// Check the deployment and its permission to open the response spreadsheet.
+function doGet() {
+  try {
+    var spreadsheet = getResponseSpreadsheet();
+    return jsonResponse({ ok: true, message: 'Endpoint and response spreadsheet are available.' });
+  } catch (error) {
+    console.error(error.stack || error);
+    return jsonResponse({ ok: false, message: 'Cannot open the response spreadsheet. Check its ID and script access.' });
+  }
+}
+
+// Receive one JSON response from the member questionnaire.
+function doPost(e) {
+  try {
+    // Read the JSON text sent by the website and turn it into a JavaScript object.
+    var data = JSON.parse(e.postData.contents);
+
+    // Keep the accepted columns explicit; do not append unexpected fields.
+    var allowed = [
+      'firstName', 'lastInitial', 'grade', 'specialty', 'interestLevel',
+      'firstChoiceRegion', 'secondChoiceRegion', 'whyInterested', 'consent', 'submittedAt'
+    ];
+
+    // Require the basic fields and confirmed consent before saving a response.
+    if (!data.firstName || !data.lastInitial || !data.grade || !data.specialty ||
+        !data.firstChoiceRegion || !data.secondChoiceRegion || data.consent !== true ||
+        Number(data.interestLevel) < 1 || Number(data.interestLevel) > 5 ||
+        String(data.whyInterested || '').length > 300 ||
+        data.firstChoiceRegion === data.secondChoiceRegion) {
+      return jsonResponse({ ok: false, message: 'Required fields are missing.' });
+    }
+
+    // Open the exact spreadsheet instead of relying on an active editor session.
+    var spreadsheet = getResponseSpreadsheet();
+    var sheet = spreadsheet.getSheetByName('Responses');
+    if (!sheet) {
+      sheet = spreadsheet.insertSheet('Responses');
+      sheet.appendRow(allowed);
+    } else if (sheet.getLastRow() === 0) {
+      sheet.appendRow(allowed);
+    }
+
+    // Save values in a fixed order so incoming data cannot add arbitrary columns.
+    var row = allowed.map(function (key) {
+      return data[key] === undefined ? '' : data[key];
+    });
+    sheet.appendRow(row);
+    SpreadsheetApp.flush();
+
+    // Tell the website the submission was accepted.
+    return jsonResponse({ ok: true });
+  } catch (error) {
+    // Keep details in Apps Script Executions, not in the public response.
+    console.error(error.stack || error);
+    return jsonResponse({ ok: false, message: 'Could not save this response.' });
+  }
+}
+
+// Open the configured spreadsheet and fail clearly if the setup is incomplete.
+function getResponseSpreadsheet() {
+  if (!RESPONSE_SPREADSHEET_ID || RESPONSE_SPREADSHEET_ID.indexOf('PASTE_') === 0) {
+    throw new Error('Set RESPONSE_SPREADSHEET_ID before deploying this web app.');
+  }
+  return SpreadsheetApp.openById(RESPONSE_SPREADSHEET_ID);
+}
+
+// Format a JSON response for the website and for testing in a browser.
+function jsonResponse(value) {
+  return ContentService
+    .createTextOutput(JSON.stringify(value))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+```
+
+If the form reports that it could not confirm the response, check **Apps Script > Executions** and the `Responses` tab before retrying. Browser cross-origin restrictions can prevent the page from reading an Apps Script response even when a write has already happened, so check the sheet first to avoid duplicate submissions.
+
+The site intentionally does not collect last names, email addresses, phone numbers, or home addresses. Consider limiting retention of response rows and access to the private response sheet. Do not place questionnaire responses in the published member roster.
+
+## Pages
+
+- `index.html`: editable mission, process, end product, and standards.
+- `join.html`: validated member-interest form.
+- `map.html`: zoomable, pannable Natural Earth map and regional member/interview details.
+
+Phase 2 work such as essays, themes, and handbooks is not included.
