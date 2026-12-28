@@ -144,7 +144,7 @@ function setupMemberForm() {
       const result = await response.json();
       if (!response.ok || result.ok !== true) throw new Error('Submission was not accepted.');
       status.dataset.state = 'success';
-      status.textContent = 'Thank you. Your response has been received.';
+      status.textContent = "Thanks! Your submission is pending review. You'll appear on the map once approved.";
       form.reset();
       counter.textContent = '0 / 300';
       form.elements.specialty.dispatchEvent(new Event('change'));
@@ -189,7 +189,7 @@ function normalizeRegionId(value, regions) {
   return match?.id || normalized;
 }
 
-// Read the public member CSV when configured; malformed or empty data safely falls back to samples.
+// Read the public member CSV when configured; missing or malformed data produces an empty roster.
 async function getMembers(regions) {
   if (!isConfigured(CONFIG.MEMBERS_CSV_URL)) return [];
   try {
@@ -199,10 +199,10 @@ async function getMembers(regions) {
       firstName: row.firstname || row.first_name || '',
       lastInitial: (row.lastinitial || row.last_initial || '').slice(0, 1).toUpperCase(),
       specialty: row.specialty || '',
-      region: normalizeRegionId(row.region || row.regionid || '', regions)
+      region: normalizeRegionId(row.region || row.region1 || row.regionid || '', regions)
     })).filter(member => member.firstName && member.lastInitial && member.specialty && regions.some(region => region.id === member.region));
   } catch (error) {
-    console.warn('Using sample member records because the public sheet is unavailable.', error);
+    console.warn('The public member sheet is unavailable.', error);
     return [];
   }
 }
@@ -212,10 +212,10 @@ function renderRegion(region, index, members) {
   const regionMembers = members.filter(member => member.region === region.id).slice(0, 3);
   const memberList = regionMembers.length
     ? regionMembers.map(member => `<p class="member-entry">${safeText(member.firstName)} ${safeText(member.lastInitial)}.<span>${safeText(member.specialty)}</span></p>`).join('')
-    : '<p class="member-entry">No members listed yet.<span>Join the project to help build this team.</span></p>';
+    : '<p class="member-entry">No members yet.</p>';
   const history = region.historyOverview;
   const interviewees = region.interviewees.map(interviewee => `<article class="interviewee-entry"><strong>${safeText(interviewee.name)}</strong><span>${safeText(interviewee.role)}</span><span class="interviewee-status">${safeText(interviewee.status)}</span><a href="${safeText(interviewee.notesUrl || '#')}">Notes</a></article>`).join('');
-  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${regionMembers.length} of 3 members</strong><span class="capacity-dots" aria-label="${regionMembers.length} of 3 member slots filled">${[0, 1, 2].map(slot => `<i class="${slot < regionMembers.length ? 'filled' : ''}"></i>`).join('')}</span></div>${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
+  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${regionMembers.length} of 3 spots filled</strong><span class="capacity-dots" aria-label="${regionMembers.length} of 3 spots filled">${[0, 1, 2].map(slot => `<i class="${slot < regionMembers.length ? 'filled' : ''}"></i>`).join('')}</span></div>${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
 }
 
 // Render Natural Earth country boundaries and use one region record for every country interaction.
@@ -242,7 +242,6 @@ async function setupMap() {
   const mapContent = mapSvg.select('#map-content');
   const tooltip = document.querySelector('#map-tooltip');
   const regionByCountry = new Map(regions.flatMap(region => region.countries.map(country => [country, region])));
-  const allMembers = members.length ? members : regions.flatMap(region => region.sampleMembers || []);
   let path;
   let selectedRegionId = null;
   let hoveredRegionId = null;
@@ -289,7 +288,7 @@ async function setupMap() {
     tooltip.hidden = true;
     mapContent.selectAll('.region-country').attr('aria-pressed', feature => String(feature.regionId === regionId));
     updateHighlight();
-    renderRegion(regions[index], index, allMembers);
+    renderRegion(regions[index], index, members);
     zoomToRegion(regionId);
   };
 

@@ -18,23 +18,27 @@ All mission-page copy, including section labels and the call to action, is in `d
 
 ## Region data and map
 
-- `data/regions.json` defines each region's `id`, `name`, `color`, placeholder `description`, ISO alpha-3 `countries`, `historyOverview`, `interviewees`, and fictional `sampleMembers` for map fallback.
+- `data/regions.json` defines each region's `id`, `name`, `color`, placeholder `description`, ISO alpha-3 `countries`, `historyOverview`, and `interviewees`.
 - Country codes match the `ISO_A3` property in `data/countries.geojson`. To change a region's coverage, edit its `countries` array in `data/regions.json`; use only codes present in the local GeoJSON. A country should be assigned to only one region.
 - The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. D3.js itself loads from its CDN.
 - Region descriptions, history text, Google Doc URLs, interviewee names, roles, statuses, and notes URLs are placeholders. Replace them with reviewed content and real document links before publishing. Interview status values should be `Not started`, `Scheduled`, or `Completed`.
-- `sampleMembers` keeps the map populated when the published roster is blank or unavailable. Replace or remove the fictional names before launch. The public CSV region column should use the region `id` (for example `north-africa`) or the displayed region name.
+- The map never substitutes sample names when the public roster is blank or unavailable. The public CSV region column should use the region `id` (for example `north-africa`) or the displayed region name.
 
 ## Connect the member questionnaire
 
-1. Create a Google Sheet with a `Members` tab for the public roster. For the form-response sheet, use these columns: `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `consent`, `submittedAt`.
+1. Create a Google Sheet with a `Responses` tab and a `Public` tab. Set the `Responses` headers in this exact order: `submittedAt`, `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `approved`. This puts `firstName` in column B and `approved` in column J. If you already have response rows, move the existing values into this column order before using the updated script. Consent is checked by the script but is not saved in the response row.
 2. In the response spreadsheet, choose **Extensions > Apps Script** and paste the script below into the editor. Set `RESPONSE_SPREADSHEET_ID` to the ID in that spreadsheet's URL (the text between `/d/` and `/edit`).
 3. In Apps Script, choose **Deploy > New deployment > Web app**. Set **Execute as** to your account and select an access level that permits your intended student users to submit. Review your school’s privacy rules before making the deployment available. Authorize and deploy it.
 4. Open the deployed `/exec` URL in a browser. The health check should return JSON with `"ok": true`. If it returns `"ok": false`, verify the spreadsheet ID and that the deployment owner can edit that spreadsheet.
 5. After changing Apps Script code, update the deployment to a **New version** in **Deploy > Manage deployments**. Copy its web app URL ending in `/exec` into `CONFIG.FORM_ENDPOINT` at the top of `app.js` if the URL changed.
-6. To publish the separate `Members` roster as CSV, open that spreadsheet and choose **File > Share > Publish to web**. Select only the `Members` sheet and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`.
-7. Publish only the roster columns `firstName`, `lastInitial`, `specialty`, and `region`. Do not include grades, interest levels, questionnaire answers, consent records, contact details, or other sensitive columns in the public roster. The sample roster already contains fictional first names and initials; remove or replace them before launch.
+6. On the `Public` tab, set the four headers in cells A1:D1 to `firstName`, `lastInitial`, `specialty`, and `region1`. Add these formulas in row 2:
+   - A2: `=IFNA(FILTER(Responses!B2:B, Responses!J2:J="yes"), "")` — copies first names from column B only for rows approved with `yes` in column J.
+   - B2: `=IFNA(FILTER(Responses!C2:C, Responses!J2:J="yes"), "")` — copies each approved member's last initial from column C.
+   - C2: `=IFNA(FILTER(Responses!E2:E, Responses!J2:J="yes"), "")` — copies each approved member's specialty from column E.
+   - D2: `=IFNA(FILTER(Responses!G2:G, Responses!J2:J="yes"), "")` — copies each approved member's first-choice region from column G. All four formulas return a blank instead of an error when no matching rows exist.
+7. Publish the `Public` tab as CSV: choose **File > Share > Publish to web**, select only `Public` and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`. This keeps grades, interest levels, second-choice regions, questionnaire answers, and consent records private. The map counts only members included by the approval-filtered public tab.
 
-The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `region`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, empty, or unavailable, the map displays the fictional sample members from `data/regions.json`.
+The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `region1`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, empty, or unavailable, each selected region shows `No members yet.` and a `0 of 3 spots filled` capacity indicator.
 
 ## Google Apps Script receiver
 
@@ -61,10 +65,10 @@ function doPost(e) {
     // Read the JSON text sent by the website and turn it into a JavaScript object.
     var data = JSON.parse(e.postData.contents);
 
-    // Keep the accepted columns explicit; do not append unexpected fields.
-    var allowed = [
-      'firstName', 'lastInitial', 'grade', 'specialty', 'interestLevel',
-      'firstChoiceRegion', 'secondChoiceRegion', 'whyInterested', 'consent', 'submittedAt'
+    // Keep the response columns explicit and put approval in column J.
+    var headers = [
+      'submittedAt', 'firstName', 'lastInitial', 'grade', 'specialty',
+      'interestLevel', 'firstChoiceRegion', 'secondChoiceRegion', 'whyInterested', 'approved'
     ];
 
     // Require the basic fields and confirmed consent before saving a response.
@@ -79,17 +83,18 @@ function doPost(e) {
     // Open the exact spreadsheet instead of relying on an active editor session.
     var spreadsheet = getResponseSpreadsheet();
     var sheet = spreadsheet.getSheetByName('Responses');
-    if (!sheet) {
-      sheet = spreadsheet.insertSheet('Responses');
-      sheet.appendRow(allowed);
-    } else if (sheet.getLastRow() === 0) {
-      sheet.appendRow(allowed);
+    if (!sheet) sheet = spreadsheet.insertSheet('Responses');
+    if (sheet.getLastRow() === 0) sheet.appendRow(headers);
+    var currentHeaders = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+    if (headers.some(function (header, index) { return currentHeaders[index] !== header; })) {
+      throw new Error('Responses headers must be: ' + headers.join(', '));
     }
 
-    // Save values in a fixed order so incoming data cannot add arbitrary columns.
-    var row = allowed.map(function (key) {
-      return data[key] === undefined ? '' : data[key];
-    });
+    // Consent is validated above but not stored; approval is blank until reviewed.
+    var row = [
+      data.submittedAt || '', data.firstName, data.lastInitial, data.grade, data.specialty,
+      data.interestLevel, data.firstChoiceRegion, data.secondChoiceRegion, data.whyInterested, ''
+    ];
     sheet.appendRow(row);
     SpreadsheetApp.flush();
 
