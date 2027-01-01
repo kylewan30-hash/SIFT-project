@@ -35,7 +35,7 @@ All mission-page copy, including section labels and the call to action, is in `d
 Use a shared project Google account if you can. Google shows the owner's name and email address to anyone who opens a publicly shared file.
 
 1. Create a folder named `SIFT Private`. Under **Share > General access**, keep it **Restricted**.
-2. Inside it, create one folder per region. Share each region folder only with the people who should see it. Do not share `SIFT Private` itself with teams, because everything inside a shared folder gets the same access.
+2. Inside it, create one folder per region. Share each region folder only with the coordinators and that region's team. When someone leaves a team, remove their access. Do not share `SIFT Private` itself with teams, because everything inside a shared folder gets the same access.
 3. For each folder you share, open the sharing settings and turn off **Allow editors to change permissions and share**.
 4. Create a second folder named `SIFT Public`, outside `SIFT Private`. Only approved copies go here.
 
