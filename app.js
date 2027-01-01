@@ -14,6 +14,16 @@ async function loadJson(path) {
   return response.json();
 }
 
+function loadScript(path) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = path;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Could not load ${path}`));
+    document.head.append(script);
+  });
+}
+
 function safeText(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
@@ -198,7 +208,7 @@ async function getRoster(regions) {
   const roster = { members: [], unassigned: 0, unknownRegion: 0, incomplete: 0, usesFirstChoice: false, unavailable: false };
   if (!isConfigured(CONFIG.MEMBERS_CSV_URL)) return roster;
   try {
-    const response = await fetch(CONFIG.MEMBERS_CSV_URL);
+    const response = await fetch(CONFIG.MEMBERS_CSV_URL, { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('Member sheet could not be loaded.');
     const rows = parseCsv(await response.text());
     if (rows.length && !('firstname' in rows[0] || 'first_name' in rows[0])) throw new Error('Member sheet has no firstName column.');
@@ -247,19 +257,20 @@ function renderRosterNotice(roster, regions) {
   notice.hidden = !messages.length;
 }
 
+// A null member list means the roster is still loading.
 function renderRegion(region, index, members) {
   const panel = document.querySelector('#region-panel');
-  const regionMembers = members.filter(member => member.region === region.id);
+  const regionMembers = (members || []).filter(member => member.region === region.id);
   const overBy = Math.max(0, regionMembers.length - SPOTS_PER_REGION);
   const capacityText = `${regionMembers.length} of ${SPOTS_PER_REGION} spots filled`;
   const capacityDots = Array.from({ length: SPOTS_PER_REGION + overBy }, (_, slot) => `<i class="${slot >= SPOTS_PER_REGION ? 'over' : slot < regionMembers.length ? 'filled' : ''}"></i>`).join('');
   const overWarning = overBy ? `<p class="capacity-warning">Over the limit by ${overBy}. All ${regionMembers.length} members are listed.</p>` : '';
   const memberList = regionMembers.length
     ? regionMembers.map(member => `<p class="member-entry">${safeText(member.firstName)} ${safeText(member.lastInitial)}.<span>${safeText(member.specialty)}</span></p>`).join('')
-    : '<p class="member-entry">No members yet.</p>';
+    : `<p class="member-entry">${members ? 'No members yet.' : 'Loading members…'}</p>`;
   const history = region.historyOverview;
   const interviewees = region.interviewees.map(interviewee => `<article class="interviewee-entry"><strong>${safeText(interviewee.name)}</strong><span>${safeText(interviewee.role)}</span><span class="interviewee-status">${safeText(interviewee.status)}</span><a href="${safeText(interviewee.notesUrl || '#')}">Notes</a></article>`).join('');
-  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
+  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3>${members ? `<div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>` : ''}${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
 }
 
 // Build the globe with globe.gl. Returns null when 3D graphics are unavailable, so the region buttons still work alone.
@@ -344,9 +355,7 @@ async function setupMap() {
     console.error(error);
     return;
   }
-  const roster = await getRoster(regions);
-  const members = roster.members;
-  renderRosterNotice(roster, regions);
+  let members = null;
   const tooltip = document.querySelector('#map-tooltip');
   const regionButtons = document.querySelector('#region-buttons');
   const regionByCountry = new Map(regions.flatMap(region => region.countries.map(country => [country, region])));
@@ -399,7 +408,20 @@ async function setupMap() {
   });
   container.addEventListener('pointerleave', () => { pointerInside = false; updateHighlight(); });
 
+  // The member sheet can be slow, so it must never hold up the region buttons or the globe.
+  getRoster(regions).then(roster => {
+    members = roster.members;
+    renderRosterNotice(roster, regions);
+    const index = regions.findIndex(region => region.id === selectedRegionId);
+    if (index >= 0) renderRegion(regions[index], index, members);
+  });
+
   const message = container.firstElementChild;
+  try {
+    await Promise.all([loadScript('vendor/d3.min.js'), loadScript('vendor/globe.gl.min.js')]);
+  } catch (error) {
+    console.error(error);
+  }
   globe = createGlobe(container, world.features, {
     onHover: regionId => {
       if (regionId === hoveredRegionId) return;
@@ -416,6 +438,7 @@ async function setupMap() {
     document.querySelector('.legend-hint').hidden = true;
   }
   updateHighlight();
+  if (selectedRegionId) globe?.flyTo(selectedRegionId);
 
   document.querySelector('#zoom-in').addEventListener('click', () => globe?.zoomBy(1.4));
   document.querySelector('#zoom-out').addEventListener('click', () => globe?.zoomBy(0.72));

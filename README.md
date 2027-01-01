@@ -12,6 +12,10 @@ The pages load JSON with `fetch`, so open the folder through a local HTTP server
 
 Stop the server with Ctrl+C. You can also use any static file server.
 
+## Publish changes to app.js or styles.css
+
+Browsers keep old copies of these files for a while, which can break a page that expects the new ones. When you change either file, raise the number after `?v=` for it in all four HTML pages.
+
 ## Edit mission content
 
 All mission-page copy, including section labels and the call to action, is in `data/content.json`.
@@ -20,7 +24,7 @@ All mission-page copy, including section labels and the call to action, is in `d
 
 - `data/regions.json` defines each region's `id`, `name`, `color`, placeholder `description`, ISO alpha-3 `countries`, `historyOverview`, and `interviewees`.
 - Country codes match the `ISO_A3` property in `data/countries.geojson`. To change a region's coverage, edit its `countries` array in `data/regions.json`; use only codes present in the local GeoJSON. A country should be assigned to only one region.
-- The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. globe.gl (version 2.46.2) and D3.js load from a CDN. To change the globe.gl version, update both the address and the `integrity` code in `map.html`, or the browser will block it. If 3D graphics are unavailable, the region buttons below the globe still open every region.
+- The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. globe.gl (version 2.46.2) and D3.js (version 7) are stored in `vendor/`, so the globe does not depend on another website. If 3D graphics are unavailable, the region buttons below the globe still open every region.
 - Region descriptions, history text, Google Doc URLs, interviewee names, roles, statuses, and notes URLs are placeholders. Replace them with reviewed content and real document links before publishing. Interview status values should be `Not started`, `Scheduled`, or `Completed`.
 - The map never substitutes sample names when the public roster is blank or unavailable. The public CSV region column should use the region `id` (for example `north-africa`) or the displayed region name.
 
