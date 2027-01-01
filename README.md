@@ -1,6 +1,6 @@
 # SIFT Project
 
-A four-page static website for a high-school anti-corruption interviewing project. It uses plain HTML, CSS, vanilla JavaScript, and globe.gl with D3.js for the 3D globe; there is no build step or framework.
+A static website for a high-school anti-corruption interviewing project. It uses plain HTML, CSS, vanilla JavaScript, and globe.gl with D3.js for the 3D globe; there is no build step or framework.
 
 ## Run locally
 
@@ -14,23 +14,34 @@ Stop the server with Ctrl+C. You can also use any static file server.
 
 ## Publish changes to app.js or styles.css
 
-Browsers keep old copies of these files for a while, which can break a page that expects the new ones. When you change either file, raise the number after `?v=` for it in all four HTML pages.
+Browsers keep old copies of these files for a while, which can break a page that expects the new ones. When you change either file, raise the number after `?v=` for it in `index.html` and `join.html`.
 
-## Edit mission content
+## Edit the text on the main page
 
-All mission-page copy, including section labels and the call to action, is in `data/content.json`.
+The headline, mission, standards, and sign-up wording are in `data/content.json`.
+
+## Add the intro video
+
+Until there is a video, the opening screen shows a page of covered text that uncovers itself.
+
+1. Export the video as an MP4 (H.264). Keep it short and under 25 MB, the limit for uploading through the GitHub website.
+2. Upload it to this repository, for example as `intro.mp4`. The repository is public, so make sure everyone shown has agreed to appear.
+3. In `data/content.json`, change `"introVideo": ""` to `"introVideo": "intro.mp4"`.
+
+The video loops silently behind the headline, with buttons to pause it and turn sound on. Browsers do not let a video start with sound. A YouTube link does not work here.
 
 ## Region data and map
 
 - `data/regions.json` defines each region's `id`, `name`, `color`, placeholder `description`, ISO alpha-3 `countries`, `historyOverview`, and `interviewees`.
 - Country codes match the `ISO_A3` property in `data/countries.geojson`. To change a region's coverage, edit its `countries` array in `data/regions.json`; use only codes present in the local GeoJSON. A country should be assigned to only one region.
-- The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. globe.gl (version 2.46.2) and D3.js (version 7) are stored in `vendor/`, so the globe does not depend on another website. If 3D graphics are unavailable, the region buttons below the globe still open every region.
+- The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. globe.gl (version 2.46.2) and D3.js (version 7) are stored in `vendor/`, so the globe does not depend on another website. If 3D graphics are unavailable, the region names beside the globe still open every region.
+- While a region has `"placeholder": true`, the site hides its description, history overview, and interviewees. Set it to `false` once they are real.
 - Region descriptions, history text, Google Doc URLs, interviewee names, roles, statuses, and notes URLs are placeholders. Replace them with reviewed content and real document links before publishing. Interview status values should be `Not started`, `Scheduled`, or `Completed`.
 - The map never substitutes sample names when the public roster is blank or unavailable. The public CSV region column should use the region `id` (for example `north-africa`) or the displayed region name.
 
 ## Documents page
 
-`documents.html` lists the entries in `data/documents.json`. Visitors can search and filter by region and type. The entries there now are samples with no files behind them.
+The Documents section of `index.html` lists the entries in `data/documents.json`. Choosing a region on the globe filters the list to that region. Visitors can search and filter by region and type. The entries there now are samples with no files behind them.
 
 **This repository and website are public.** Anything in `data/documents.json` can be read by anyone, and deleted text stays in the Git history. Never add private notes, recordings, transcripts, contact details, private Drive links, or the name of an interviewee who has not agreed to be named.
 
@@ -95,7 +106,7 @@ Do these steps in order. The website is published near the end because the old s
 9. Send a test response with the made-up first name `=1+1`. The sheet should show `=1+1`, not `2`. Delete the test row afterwards.
 10. Choose **Share** in the spreadsheet. Its ID is in this public README, so **General access** should be **Restricted**, and only people who need the responses should be listed.
 
-The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `assignedRegion`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, or the roster is empty, each selected region shows `No members yet.` and a `0 of 3 spots filled` capacity indicator. If the roster cannot be loaded, the map page says so above the map.
+The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `assignedRegion`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, or the roster is empty, each selected region shows `No members yet.` and a `0 of 3 spots filled` capacity indicator. If the roster cannot be loaded, the selected region says so, and so does a note below the mission section.
 
 ## Assign members to regions
 
@@ -230,9 +241,8 @@ The site intentionally does not collect last names, email addresses, phone numbe
 
 ## Pages
 
-- `index.html`: editable mission, process, end product, and standards.
+- `index.html`: intro, 3D globe with regional teams, public documents, mission, and the link to the sign-up form.
 - `join.html`: validated member-interest form.
-- `map.html`: 3D globe with Natural Earth country boundaries, region buttons, and regional member/interview details.
-- `documents.html`: searchable list of public interviews and research.
+- `map.html` and `documents.html`: forward old links to the matching part of `index.html`.
 
 Phase 2 work such as essays, themes, and handbooks is not included.

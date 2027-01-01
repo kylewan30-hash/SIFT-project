@@ -1,26 +1,43 @@
 {
-  "eyebrow": "A student-led interview project",
-  "headline": "SIFT Project",
-  "subheadline": "Student-led interviews for a more transparent world.",
+  "headline": "Student-led interviews for a more transparent world.",
+  "introVideo": "",
+  "introVideoNote": "Intro video coming soon",
+  "globeTitle": "Where we work",
   "missionLabel": "Mission",
   "mission": "SIFT Project is a student-led initiative that studies corruption by talking directly to the people who understand it. Through carefully conducted interviews and careful research, we look past the headlines to see how corruption works in different regions, what it costs communities, and what helps to counter it. Our work is built on accuracy, consent, and respect for the people who share their experiences.",
-  "howWeWorkLabel": "Our process",
   "howWeWorkTitle": "How we work",
   "howWeWork": [
-    { "label": "Research", "description": "Each region team writes a 5-page history overview to understand the political and historical context." },
-    { "label": "Interview", "description": "Team members conduct ethical, consent-based interviews with people who have direct knowledge or experience." },
-    { "label": "Distill", "description": "We identify the most important takeaways from every interview and check them against reliable sources." }
+    {
+      "label": "Research",
+      "description": "Each region team writes a 5-page history overview to understand the political and historical context."
+    },
+    {
+      "label": "Interview",
+      "description": "Team members conduct ethical, consent-based interviews with people who have direct knowledge or experience."
+    },
+    {
+      "label": "Distill",
+      "description": "We identify the most important takeaways from every interview and check them against reliable sources."
+    }
   ],
-  "endProductLabel": "Project outcome",
-  "endProductTitle": "Our End Product",
-  "endProduct": "A practical handbook that turns the most important takeaways from each interview into guidance that can be used at a local level, in schools, community groups, and neighborhoods. Every recommendation will be grounded in accurate, ethical research based on our interviews.",
-  "standardsLabel": "Shared commitments",
-  "standardsTitle": "Our Standards",
+  "standardsTitle": "Our standards",
   "standards": [
-    { "label": "Accuracy", "description": "Claims are checked against reliable, cited sources." },
-    { "label": "Consent", "description": "Interviewees take part voluntarily and understand how their words will be used." },
-    { "label": "Ethics first", "description": "We focus on documented cases and public roles, and we never make unverified accusations." }
+    {
+      "label": "Accuracy",
+      "description": "Claims are checked against reliable, cited sources."
+    },
+    {
+      "label": "Consent",
+      "description": "Interviewees take part voluntarily and understand how their words will be used."
+    },
+    {
+      "label": "Ethics first",
+      "description": "We focus on documented cases and public roles, and we never make unverified accusations."
+    }
   ],
+  "endProductTitle": "Our end product",
+  "endProduct": "A practical handbook that turns the most important takeaways from each interview into guidance that can be used at a local level, in schools, community groups, and neighborhoods. Every recommendation will be grounded in accurate, ethical research based on our interviews.",
+  "joinTitle": "Join the next interview team.",
   "joinLabel": "Join the Team",
   "footerLine": "Stories. Interviews. Filings. Transparency."
 }
