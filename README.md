@@ -20,15 +20,19 @@ Browsers keep old copies of these files for a while, which can break a page that
 
 The headline, mission, standards, and sign-up wording are in `data/content.json`. `missionHighlights` lists the phrases marked in pink. Each one must match words in `mission` exactly, or it is not marked.
 
-## Add the intro video
+## The intro video
 
-Until there is a video, the opening screen shows the microphone picture.
+The film at the top of the main page is `intro.mp4`. It plays once without sound, then holds its last frame. Its buttons replay and pause it. Visitors who ask their device for less motion see `art/intro-poster.jpg` until they press Play.
 
-1. Export the video as an MP4 (H.264). Keep it short and under 25 MB, the limit for uploading through the GitHub website.
-2. Upload it to this repository, for example as `intro.mp4`. The repository is public, so make sure everyone shown has agreed to appear.
-3. In `data/content.json`, change `"introVideo": ""` to `"introVideo": "intro.mp4"`.
+To use a different video:
 
-The video loops silently behind the headline, with buttons to pause it and turn sound on. Browsers do not let a video start with sound. A YouTube link does not work here.
+1. Export it as an MP4 (H.264), 16:9, under 25 MB, the limit for uploading through the GitHub website.
+2. Upload it to this repository. The repository is public, so make sure everyone shown has agreed to appear.
+3. In `data/content.json`, set `introVideo` to the file name, `introVideoPoster` to a still picture from it, and `introVideoDescription` to the words on screen, for people using a screen reader. Set `introVideoHasSound` to `true` to show the sound button. Browsers do not let a video start with sound.
+
+Leave `introVideo` empty to go back to the microphone picture. A YouTube link does not work here.
+
+To change the film itself, edit `intro-film/film.js` and open `intro-film/film.html` to watch it. `node intro-film/render.cjs intro.mp4` makes the video file, and needs Playwright and ffmpeg. `seek(frame)` shows any frame from 0 to 449.
 
 ## Region data and map
 

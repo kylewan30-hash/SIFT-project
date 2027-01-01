@@ -1,0 +1,32 @@
+@font-face { font-family: Anton; src: url(vendor/anton-latin-400-normal.woff2); }
+@font-face { font-family: Inter; font-weight: 800; src: url(vendor/inter-latin-800-normal.woff2); }
+@font-face { font-family: Playfair; font-weight: 900; src: url(vendor/playfair-display-latin-900-normal.woff2); }
+:root { --cream: #F2EBDD; --ink: #111111; --yellow: #FFE600; --red: #E4372B; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--ink); overflow: hidden; }
+#film { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--cream); color: var(--ink); }
+.layer { position: absolute; inset: 0; transform-origin: 50% 50%; }
+#newsprint { position: absolute; left: -96px; top: -54px; }
+#panel, #panel-shadow { position: absolute; filter: url(#torn); }
+#panel-shadow { background: var(--ink); }
+#panel .fill { position: absolute; inset: 0; }
+#box { position: absolute; inset: 0; }
+#box path { fill: none; stroke: var(--ink); stroke-width: 6; stroke-dasharray: 1; }
+#dots { position: absolute; inset: 0; }
+.cut { position: absolute; }
+.cut canvas { display: block; width: 100%; height: 100%; }
+.icon { position: absolute; overflow: visible; }
+.headline { position: absolute; font-family: Anton; line-height: 1.02; letter-spacing: -.01em; white-space: nowrap; }
+.headline .line { display: block; }
+.word { display: inline-block; overflow: hidden; vertical-align: top; padding: .03em .02em .03em 0; }
+.word i { display: inline-block; font-style: normal; }
+.headline.stamped .word { overflow: visible; }
+.headline.closing { font-family: Playfair; font-weight: 900; letter-spacing: -.005em; line-height: 1.16; }
+.headline.closing .word { padding-bottom: .1em; }
+#highlight { position: absolute; left: 136px; top: 478px; width: 1368px; height: 236px; background: var(--yellow); filter: url(#torn); }
+.cream { color: var(--cream); }
+.stamp { position: absolute; padding: 8px 26px 10px; border: 8px solid var(--red); color: var(--red); font: 800 64px/1.1 Inter; letter-spacing: -.01em; white-space: nowrap; }
+#masthead { position: absolute; left: 96px; right: 96px; top: 40px; height: 72px; border-top: 8px solid var(--ink); border-bottom: 3px solid var(--ink); font: 900 40px/58px Playfair; letter-spacing: .01em; }
+#grain { position: absolute; inset: 0; mix-blend-mode: multiply; pointer-events: none; }
+#lens { position: absolute; border-radius: 50%; overflow: hidden; background: var(--cream); }
+#lens canvas { position: absolute; }
