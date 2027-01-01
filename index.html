@@ -3,46 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10232e">
+  <meta name="theme-color" content="#e8eae9">
   <meta name="description" content="SIFT Project: student-led interviews for a more transparent world.">
-  <title>SIFT Project | Mission</title>
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script src="app.js?v=2" defer></script>
+  <title>SIFT Project</title>
+  <link rel="preload" href="vendor/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="app.js?v=3" defer></script>
 </head>
-<body data-page="mission">
+<body data-page="home">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
-    <a class="brand" href="index.html" aria-label="SIFT Project home"><span class="brand-mark" aria-hidden="true">S</span><span>SIFT Project</span></a>
+    <a class="brand" href="index.html">SIFT Project</a>
     <nav class="site-nav" aria-label="Main navigation">
-      <a href="index.html" aria-current="page">Mission</a>
-      <a href="join.html">Join</a>
-      <a href="map.html">Map</a>
-      <a href="documents.html">Documents</a>
+      <a href="#globe">Globe</a>
+      <a href="#documents">Documents</a>
+      <a href="#mission">Mission</a>
+      <a class="nav-join" href="join.html">Join</a>
     </nav>
   </header>
-  <main id="main" class="mission-main">
-    <section class="mission-hero" aria-labelledby="mission-title">
-      <p class="eyebrow" data-content="eyebrow"></p>
-      <h1 id="mission-title" data-content="headline">SIFT Project</h1>
-      <p class="hero-copy" data-content="subheadline"></p>
+  <main id="main">
+    <!-- The intro video goes here. Set "introVideo" in data/content.json; until then the wall of covered text plays. -->
+    <section class="intro" id="intro" aria-label="Introduction">
+      <div class="intro-wall" id="intro-wall" aria-hidden="true"></div>
+      <h1 class="intro-headline"><span data-content="headline">Student-led interviews for a more transparent world.</span></h1>
+      <div class="intro-bar">
+        <p id="intro-note" data-content="introVideoNote">Intro video coming soon</p>
+        <button type="button" id="intro-sound" hidden>Turn sound on</button>
+        <button type="button" id="intro-toggle">Pause</button>
+      </div>
     </section>
-    <section class="mission-statement" aria-labelledby="mission-statement-title">
-      <p class="eyebrow" id="mission-statement-title" data-content="missionLabel"></p>
+
+    <section class="globe-section" id="globe" aria-labelledby="globe-title">
+      <div class="globe-stage">
+        <div id="world-globe"><p class="globe-message">Loading the globe…</p></div>
+        <div id="map-tooltip" class="map-tooltip" hidden></div>
+        <div class="zoom-controls" role="group" aria-label="Globe controls">
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" id="zoom-reset">Reset</button>
+        </div>
+      </div>
+      <div class="globe-index">
+        <h2 id="globe-title" data-content="globeTitle">Where we work</h2>
+        <div id="region-buttons" class="region-buttons"></div>
+        <div id="region-panel" class="region-panel" hidden></div>
+      </div>
+    </section>
+
+    <section class="documents-section" id="documents" aria-labelledby="documents-title">
+      <div class="documents-head">
+        <h2 id="documents-title">Documents</h2>
+        <form id="document-filters" class="document-filters" role="search" aria-label="Find documents">
+          <label class="field"><span>Search</span><input type="search" name="q" autocomplete="off"></label>
+          <label class="field"><span>Region</span><select name="region"><option value="">All regions</option></select></label>
+          <label class="field"><span>Type</span><select name="type"><option value="">All types</option><option value="interview">Interview</option><option value="research">Research</option></select></label>
+        </form>
+      </div>
+      <p class="document-status"><span id="document-count" role="status">Loading documents…</span> <button type="button" id="document-clear" class="text-button" hidden>Show all documents</button></p>
+      <ul id="document-list" class="document-list"></ul>
+      <p id="document-sample-note" class="document-sample-note" hidden>Entries marked Sample are made up to show how this list works. They are not real interviews or research.</p>
+    </section>
+
+    <section class="mission-section" id="mission" aria-labelledby="mission-title">
+      <h2 id="mission-title" data-content="missionLabel">Mission</h2>
       <p class="mission-copy" data-content="mission"></p>
+      <div class="mission-row">
+        <h3 data-content="howWeWorkTitle"></h3>
+        <ol data-content-list="howWeWork"></ol>
+      </div>
+      <div class="mission-row">
+        <h3 data-content="standardsTitle"></h3>
+        <ul data-content-list="standards"></ul>
+      </div>
+      <div class="mission-row">
+        <h3 data-content="endProductTitle"></h3>
+        <p data-content="endProduct"></p>
+      </div>
+      <div id="roster-notice" class="roster-notice" role="status" hidden></div>
     </section>
-    <section class="mission-work" aria-labelledby="work-title">
-      <div class="section-heading"><p class="eyebrow" data-content="howWeWorkLabel"></p><h2 id="work-title" data-content="howWeWorkTitle"></h2></div>
-      <ol class="work-steps" data-content-list="howWeWork"></ol>
-    </section>
-    <section class="mission-product" aria-labelledby="product-title">
-      <p class="eyebrow" data-content="endProductLabel"></p>
-      <h2 id="product-title" data-content="endProductTitle"></h2>
-      <p data-content="endProduct"></p>
-      <a class="button button-primary" href="join.html" data-content="joinLabel"></a>
-    </section>
-    <section class="mission-standards" aria-labelledby="standards-title">
-      <div class="section-heading"><p class="eyebrow" data-content="standardsLabel"></p><h2 id="standards-title" data-content="standardsTitle"></h2></div>
-      <ul class="standards-list" data-content-list="standards"></ul>
+
+    <section class="join-section" aria-labelledby="join-title">
+      <h2 id="join-title" data-content="joinTitle">Join the next interview team.</h2>
+      <a class="button" href="join.html" data-content="joinLabel">Join the Team</a>
     </section>
   </main>
   <footer class="site-footer"><span>SIFT Project</span><small data-content="footerLine"></small></footer>

@@ -2,7 +2,7 @@
   {
     "id": "south-america",
     "name": "South America",
-    "color": "#2f7e82",
+    "color": "#1fa89b",
     "description": "Placeholder: Add a concise, reviewed introduction to the South America region.",
     "countries": ["ARG", "BOL", "BRA", "CHL", "COL", "ECU", "GUY", "PRY", "PER", "SUR", "URY", "VEN"],
     "placeholder": true,
@@ -19,7 +19,7 @@
   {
     "id": "india",
     "name": "India",
-    "color": "#c7793a",
+    "color": "#ee8a33",
     "description": "Placeholder: Add a concise, reviewed introduction to the India region.",
     "countries": ["IND"],
     "placeholder": true,
@@ -36,7 +36,7 @@
   {
     "id": "north-africa",
     "name": "North Africa",
-    "color": "#82689c",
+    "color": "#a47ee0",
     "description": "Placeholder: Add a concise, reviewed introduction to the North Africa region.",
     "countries": ["DZA", "EGY", "LBY", "MAR", "TUN", "ESH", "SDN"],
     "placeholder": true,
@@ -53,7 +53,7 @@
   {
     "id": "southeast-asia",
     "name": "Southeast Asia",
-    "color": "#39759b",
+    "color": "#3f8fe0",
     "description": "Placeholder: Add a concise, reviewed introduction to the Southeast Asia region.",
     "countries": ["BRN", "KHM", "IDN", "LAO", "MYS", "MMR", "PHL", "SGP", "THA", "TLS", "VNM"],
     "placeholder": true,
@@ -70,7 +70,7 @@
   {
     "id": "eastern-europe",
     "name": "Eastern Europe",
-    "color": "#ad4d3e",
+    "color": "#e5523d",
     "description": "Placeholder: Add a concise, reviewed introduction to the Eastern Europe region.",
     "countries": ["POL", "UKR", "BLR", "MDA", "ROU", "BGR", "HUN", "SVK", "CZE"],
     "placeholder": true,

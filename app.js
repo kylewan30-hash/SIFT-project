@@ -9,7 +9,8 @@ const SPOTS_PER_REGION = 3;
 
 // Small helpers keep fetched data and displayed text predictable.
 async function loadJson(path) {
-  const response = await fetch(path);
+  // Always check for a newer copy, so edited content never mixes with an old cached file.
+  const response = await fetch(path, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`Could not load ${path}`);
   return response.json();
 }
@@ -32,10 +33,13 @@ function isConfigured(url) {
   return Boolean(url && !url.includes(PLACEHOLDER_URL));
 }
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // Mission copy is kept in JSON so the project description can be edited without changing HTML.
-async function setupMission() {
+async function setupContent() {
+  let content = {};
   try {
-    const content = await loadJson('data/content.json');
+    content = await loadJson('data/content.json');
     document.querySelectorAll('[data-content]').forEach(element => {
       const value = content[element.dataset.content];
       if (typeof value === 'string') element.textContent = value;
@@ -59,6 +63,116 @@ async function setupMission() {
     });
     console.error(error);
   }
+  return content;
+}
+
+// Opening screen: the intro video when content.json names one, otherwise a page of covered text that keeps uncovering itself.
+function setupIntro(content) {
+  const intro = document.querySelector('#intro');
+  const toggle = document.querySelector('#intro-toggle');
+  const player = content.introVideo ? createIntroVideo(content.introVideo) : createIntroWall(content);
+  let playing = !reducedMotion;
+  let visible = true;
+  const update = () => {
+    toggle.textContent = playing ? 'Pause' : 'Play';
+    if (playing && visible) player.play();
+    else player.pause();
+  };
+  toggle.addEventListener('click', () => { playing = !playing; update(); });
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(intro);
+  update();
+}
+
+// The video starts muted because browsers block autoplay with sound.
+function createIntroVideo(source) {
+  const video = document.createElement('video');
+  const sound = document.querySelector('#intro-sound');
+  video.src = source;
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.className = 'intro-video';
+  document.querySelector('#intro-wall').replaceWith(video);
+  document.querySelector('#intro-note').hidden = true;
+  sound.hidden = false;
+  sound.addEventListener('click', () => {
+    video.muted = !video.muted;
+    sound.textContent = video.muted ? 'Turn sound on' : 'Turn sound off';
+  });
+  return {
+    play: () => video.play().catch(error => console.warn('The intro video could not play.', error)),
+    pause: () => video.pause()
+  };
+}
+
+// The covered words are the project's own mission and standards, so whatever gets uncovered is real text.
+function createIntroWall(content) {
+  const wall = document.querySelector('#intro-wall');
+  const headline = document.querySelector('.intro-headline');
+  const entries = [...(content.standards || []), ...(content.howWeWork || [])];
+  const words = [content.mission, ...entries.map(entry => entry.description), content.endProduct].filter(Boolean).join(' ').split(/\s+/).filter(Boolean);
+  const closeTimers = new Map();
+  let lines = [];
+  let timer = null;
+  let wallWidth = 0;
+
+  const uncover = (spans, duration) => spans.forEach(span => {
+    span.classList.add('is-open');
+    clearTimeout(closeTimers.get(span));
+    closeTimers.set(span, setTimeout(() => span.classList.remove('is-open'), duration));
+  });
+
+  const uncoverRandom = () => {
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    if (!line) return;
+    const length = 3 + Math.floor(Math.random() * 5);
+    const start = Math.floor(Math.random() * Math.max(1, line.length - length));
+    uncover(line.slice(start, start + length), 2800);
+  };
+
+  const build = () => {
+    wallWidth = wall.clientWidth;
+    closeTimers.forEach(clearTimeout);
+    closeTimers.clear();
+    const lineHeight = parseFloat(getComputedStyle(wall).lineHeight);
+    const count = words.length ? Math.ceil(wall.clientWidth * wall.clientHeight / (lineHeight * 60)) : 0;
+    wall.replaceChildren(...Array.from({ length: count }, (_, index) => {
+      const span = document.createElement('span');
+      span.textContent = words[index % words.length];
+      return [span, ' '];
+    }).flat());
+
+    const covered = headline.getBoundingClientRect();
+    const top = wall.getBoundingClientRect().top;
+    const byLine = new Map();
+    const measured = [...wall.children].map(span => [span, span.offsetTop]);
+    measured.forEach(([span, offset]) => {
+      // Skip words nobody can see: below the edge, or behind the headline on a narrow screen.
+      if (offset > wall.clientHeight) return;
+      if (window.innerWidth < 760 && offset + top > covered.top - lineHeight && offset + top < covered.bottom) return;
+      if (!byLine.has(offset)) byLine.set(offset, []);
+      byLine.get(offset).push(span);
+    });
+    lines = [...byLine.values()];
+    if (reducedMotion) lines.filter((_, index) => index % 3 === 1).forEach(line => line.slice(2, 7).forEach(span => span.classList.add('is-open')));
+  };
+
+  wall.addEventListener('pointermove', event => {
+    if (event.target === wall) return;
+    const line = lines.find(candidate => candidate.includes(event.target));
+    if (!line) return;
+    const index = line.indexOf(event.target);
+    uncover(line.slice(Math.max(0, index - 2), index + 3), 1600);
+  });
+
+  build();
+  document.fonts.ready.then(build);
+  // Phones change the height while scrolling, so only a new width lays the text out again.
+  new ResizeObserver(() => { if (wall.clientWidth !== wallWidth) build(); }).observe(wall);
+  return {
+    play() { timer ??= setInterval(uncoverRandom, 420); },
+    pause() { clearInterval(timer); timer = null; }
+  };
 }
 
 // The region list is shared with the join form to keep its options in sync with the map.
@@ -234,7 +348,7 @@ async function getRoster(regions) {
   return roster;
 }
 
-// List every roster problem above the map. Counts only: organizers look up the names in the private sheet.
+// List every roster problem near the bottom of the page. Counts only: organizers look up the names in the private sheet.
 function renderRosterNotice(roster, regions) {
   const notice = document.querySelector('#roster-notice');
   if (!notice) return;
@@ -257,20 +371,26 @@ function renderRosterNotice(roster, regions) {
   notice.hidden = !messages.length;
 }
 
-// A null member list means the roster is still loading.
-function renderRegion(region, index, members) {
+// A null roster means it is still loading. Overview and interviewees stay hidden until the region's "placeholder" is false.
+function renderRegion(region, roster) {
   const panel = document.querySelector('#region-panel');
-  const regionMembers = (members || []).filter(member => member.region === region.id);
-  const overBy = Math.max(0, regionMembers.length - SPOTS_PER_REGION);
-  const capacityText = `${regionMembers.length} of ${SPOTS_PER_REGION} spots filled`;
-  const capacityDots = Array.from({ length: SPOTS_PER_REGION + overBy }, (_, slot) => `<i class="${slot >= SPOTS_PER_REGION ? 'over' : slot < regionMembers.length ? 'filled' : ''}"></i>`).join('');
-  const overWarning = overBy ? `<p class="capacity-warning">Over the limit by ${overBy}. All ${regionMembers.length} members are listed.</p>` : '';
-  const memberList = regionMembers.length
-    ? regionMembers.map(member => `<p class="member-entry">${safeText(member.firstName)} ${safeText(member.lastInitial)}.<span>${safeText(member.specialty)}</span></p>`).join('')
-    : `<p class="member-entry">${members ? 'No members yet.' : 'Loading members…'}</p>`;
-  const history = region.historyOverview;
-  const interviewees = region.interviewees.map(interviewee => `<article class="interviewee-entry"><strong>${safeText(interviewee.name)}</strong><span>${safeText(interviewee.role)}</span><span class="interviewee-status">${safeText(interviewee.status)}</span><a href="${safeText(interviewee.notesUrl || '#')}">Notes</a></article>`).join('');
-  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3>${members ? `<div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>` : ''}${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
+  const members = (roster?.members || []).filter(member => member.region === region.id);
+  const overBy = Math.max(0, members.length - SPOTS_PER_REGION);
+  const known = roster && !roster.unavailable;
+  const emptyText = !roster ? 'Loading members…' : roster.unavailable ? 'The member list could not be loaded.' : 'No members yet.';
+  const dots = Array.from({ length: SPOTS_PER_REGION + overBy }, (_, slot) => `<i class="${slot >= SPOTS_PER_REGION ? 'over' : slot < members.length ? 'filled' : ''}"></i>`).join('');
+  const capacity = known ? `<p class="capacity-row"><span>${members.length} of ${SPOTS_PER_REGION} spots filled</span><span class="capacity-dots" aria-hidden="true">${dots}</span></p>` : '';
+  const overWarning = overBy ? `<p class="capacity-warning">Over the limit by ${overBy}. All ${members.length} members are listed.</p>` : '';
+  const memberList = members.length
+    ? `<ul class="member-list">${members.map(member => `<li>${safeText(member.firstName)} ${safeText(member.lastInitial)}.<span>${safeText(member.specialty)}</span></li>`).join('')}</ul>`
+    : `<p>${emptyText}</p>`;
+  panel.innerHTML = `${region.placeholder ? '' : `<p>${safeText(region.description)}</p>`}<h3>Team</h3>${capacity}${overWarning}${memberList}${region.placeholder ? '<p class="region-pending">The region overview and interviewees will be added here.</p>' : renderRegionWork(region)}<a class="button button-small" href="#documents">See ${safeText(region.name)} documents</a>`;
+}
+
+function renderRegionWork({ historyOverview: history, interviewees }) {
+  const link = (url, text) => url && url !== '#' ? `<a href="${safeText(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : '';
+  const people = interviewees.map(person => `<li>${safeText(person.name)}<span>${safeText(person.role)}, ${safeText(person.status).toLowerCase()}</span>${link(person.notesUrl, 'Notes')}</li>`).join('');
+  return `<h3>${safeText(history.title)}</h3><p>${safeText(history.description)} ${link(history.docUrl, 'Read the overview')}</p>${people ? `<h3>Interviewees</h3><ul class="member-list">${people}</ul>` : ''}`;
 }
 
 // Build the globe with globe.gl. Returns null when 3D graphics are unavailable, so the region buttons still work alone.
@@ -284,12 +404,12 @@ function createGlobe(container, features, { onHover, onSelect }) {
     container.replaceChildren();
     return null;
   }
-  const home = { lat: 15, lng: 40, altitude: 1.6 };
-  const moveTime = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
+  const home = { lat: 15, lng: 40, altitude: 1.55 };
+  const moveTime = reducedMotion ? 0 : 900;
   let highlighted = new Set();
   const isHighlighted = feature => highlighted.has(feature.regionId);
   const capColor = feature => {
-    if (!feature.region) return '#cdd5d1';
+    if (!feature.region) return '#767d79';
     return isHighlighted(feature) ? d3.color(feature.region.color).brighter(0.5).formatHex() : feature.region.color;
   };
 
@@ -298,18 +418,25 @@ function createGlobe(container, features, { onHover, onSelect }) {
     .showAtmosphere(false)
     .polygonsTransitionDuration(0)
     .polygonLabel(() => '')
-    .polygonSideColor(() => 'rgba(16,35,46,.6)')
+    .polygonSideColor(() => 'rgba(0,0,0,.6)')
     .polygonCapColor(capColor)
-    .polygonStrokeColor(feature => isHighlighted(feature) ? '#10232e' : feature.region ? '#f5f4ed' : '#8c9b97')
+    .polygonStrokeColor(feature => isHighlighted(feature) ? '#ffe92e' : feature.region ? '#151716' : '#4a504d')
     .polygonAltitude(feature => isHighlighted(feature) ? 0.025 : 0.008)
     .onPolygonHover(feature => onHover(feature?.regionId || null))
     .onPolygonClick(feature => { if (feature.regionId) onSelect(feature.regionId); })
     .polygonsData(features);
-  globe.globeMaterial().color.set('#24404c');
+  globe.globeMaterial().color.set('#39413e');
   globe.renderer().setPixelRatio(Math.min(2, window.devicePixelRatio));
   const controls = globe.controls();
   controls.minDistance = globe.getGlobeRadius() * 1.25;
   controls.maxDistance = globe.getGlobeRadius() * 3.6;
+  // The globe turns slowly until someone uses it.
+  controls.autoRotate = !reducedMotion;
+  controls.autoRotateSpeed = 0.5;
+  const stopTurning = () => { controls.autoRotate = false; };
+  container.addEventListener('pointerdown', stopTurning);
+  // A plain scroll moves the page. Zooming takes the buttons, a pinch, or Ctrl + scroll.
+  container.addEventListener('wheel', event => { if (!event.ctrlKey) event.stopPropagation(); }, { capture: true });
 
   new ResizeObserver(() => globe.width(container.clientWidth).height(container.clientHeight)).observe(container);
   // Stop drawing while the globe is scrolled out of view, to save battery on phones.
@@ -328,11 +455,13 @@ function createGlobe(container, features, { onHover, onSelect }) {
     flyTo(regionId) {
       const countries = features.filter(feature => feature.regionId === regionId);
       if (!countries.length) return;
+      stopTurning();
       const center = d3.geoCentroid({ type: 'FeatureCollection', features: countries });
       const radius = Math.max(...countries.map(country => d3.geoDistance(center, d3.geoCentroid(country)) + Math.sqrt(d3.geoArea(country) / Math.PI)));
-      globe.pointOfView({ lat: center[1], lng: center[0], altitude: Math.min(1.9, Math.max(0.7, radius * 2.6)) }, moveTime);
+      globe.pointOfView({ lat: center[1], lng: center[0], altitude: Math.min(1.9, Math.max(1.3, radius * 2.6)) }, moveTime);
     },
     zoomBy(factor) {
+      stopTurning();
       globe.pointOfView({ altitude: Math.min(2.6, Math.max(0.25, globe.pointOfView().altitude / factor)) }, moveTime / 3);
     },
     reset() { globe.pointOfView(home, moveTime); }
@@ -344,18 +473,17 @@ async function setupMap() {
   const container = document.querySelector('#world-globe');
   if (!container) return;
   const panel = document.querySelector('#region-panel');
-  const emptyPanel = panel.innerHTML;
 
   let regions;
   let world;
   try {
     [regions, world] = await Promise.all([loadJson('data/regions.json'), loadJson('data/countries.geojson')]);
   } catch (error) {
-    panel.textContent = 'Map data is temporarily unavailable.';
+    container.firstElementChild.textContent = 'Map data is temporarily unavailable.';
     console.error(error);
     return;
   }
-  let members = null;
+  let roster = null;
   const tooltip = document.querySelector('#map-tooltip');
   const regionButtons = document.querySelector('#region-buttons');
   const regionByCountry = new Map(regions.flatMap(region => region.countries.map(country => [country, region])));
@@ -376,16 +504,21 @@ async function setupMap() {
     tooltip.textContent = hovered?.name || '';
     container.classList.toggle('is-over-region', Boolean(hovered));
     globe?.highlight([hovered?.id, selectedRegionId].filter(Boolean));
-    regionButtons.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.region === selectedRegionId)));
+    regionButtons.querySelectorAll('button').forEach(button => button.setAttribute('aria-expanded', String(button.dataset.region === selectedRegionId)));
   };
 
+  // The details open directly under the chosen region's name, and the document list below follows the choice.
   const selectRegion = regionId => {
-    const index = regions.findIndex(region => region.id === regionId);
-    if (index < 0) return;
-    selectedRegionId = regionId;
+    const region = regions.find(candidate => candidate.id === regionId);
+    selectedRegionId = region?.id || null;
     updateHighlight();
-    renderRegion(regions[index], index, members);
-    globe?.flyTo(regionId);
+    panel.hidden = !region;
+    if (region) {
+      renderRegion(region, roster);
+      regionButtons.querySelector(`[data-region="${region.id}"]`).after(panel);
+      globe?.flyTo(region.id);
+    }
+    document.dispatchEvent(new CustomEvent('regionchange', { detail: selectedRegionId }));
   };
 
   // Buttons reach every region by keyboard or screen reader, which a 3D canvas cannot do.
@@ -396,7 +529,8 @@ async function setupMap() {
     button.dataset.region = region.id;
     swatch.style.background = region.color;
     button.append(swatch, region.name);
-    button.addEventListener('click', () => selectRegion(region.id));
+    button.setAttribute('aria-controls', 'region-panel');
+    button.addEventListener('click', () => selectRegion(region.id === selectedRegionId ? null : region.id));
     return button;
   }));
 
@@ -409,11 +543,11 @@ async function setupMap() {
   container.addEventListener('pointerleave', () => { pointerInside = false; updateHighlight(); });
 
   // The member sheet can be slow, so it must never hold up the region buttons or the globe.
-  getRoster(regions).then(roster => {
-    members = roster.members;
+  getRoster(regions).then(loaded => {
+    roster = loaded;
     renderRosterNotice(roster, regions);
-    const index = regions.findIndex(region => region.id === selectedRegionId);
-    if (index >= 0) renderRegion(regions[index], index, members);
+    const region = regions.find(candidate => candidate.id === selectedRegionId);
+    if (region) renderRegion(region, roster);
   });
 
   const message = container.firstElementChild;
@@ -431,11 +565,10 @@ async function setupMap() {
     onSelect: selectRegion
   });
   if (!globe) {
-    message.textContent = 'The 3D globe could not be shown in this browser. Choose a region below instead.';
+    message.textContent = 'The 3D globe could not be shown in this browser. Choose a region from the list instead.';
     container.replaceChildren(message);
     container.classList.add('is-unavailable');
     document.querySelector('.zoom-controls').hidden = true;
-    document.querySelector('.legend-hint').hidden = true;
   }
   updateHighlight();
   if (selectedRegionId) globe?.flyTo(selectedRegionId);
@@ -443,9 +576,7 @@ async function setupMap() {
   document.querySelector('#zoom-in').addEventListener('click', () => globe?.zoomBy(1.4));
   document.querySelector('#zoom-out').addEventListener('click', () => globe?.zoomBy(0.72));
   document.querySelector('#zoom-reset').addEventListener('click', () => {
-    selectedRegionId = null;
-    panel.innerHTML = emptyPanel;
-    updateHighlight();
+    selectRegion(null);
     globe?.reset();
   });
 }
@@ -467,9 +598,10 @@ function renderDocument(entry, region) {
   item.className = 'document-entry';
   const date = new Date(entry.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const action = entry.sample
-    ? '<span class="document-sample">Sample, no file</span>'
-    : `<a class="button button-secondary" href="${safeText(entry.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${safeText(entry.title)} in a new tab">Open <span aria-hidden="true">↗</span></a>`;
-  item.innerHTML = `<div><h2>${safeText(entry.title)}</h2><p class="document-meta">${DOCUMENT_TYPES[entry.type]}, ${safeText(region.name)}, <time datetime="${safeText(entry.date)}">${date}</time></p><p class="document-summary">${safeText(entry.summary)}</p></div>${action}`;
+    ? '<span class="document-sample">Sample</span>'
+    : `<a class="button button-small" href="${safeText(entry.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${safeText(entry.title)} in a new tab">Open</a>`;
+  item.style.setProperty('--region', region.color);
+  item.innerHTML = `<p class="document-region">${safeText(region.name)}</p><div><h3>${safeText(entry.title)}</h3><p>${safeText(entry.summary)}</p></div><p class="document-meta">${DOCUMENT_TYPES[entry.type]}<time datetime="${safeText(entry.date)}">${date}</time></p>${action}`;
   return item;
 }
 
@@ -478,6 +610,7 @@ async function setupDocuments() {
   const filters = document.querySelector('#document-filters');
   const list = document.querySelector('#document-list');
   const count = document.querySelector('#document-count');
+  const clear = document.querySelector('#document-clear');
   const { q, region: regionSelect, type: typeSelect } = filters.elements;
   filters.addEventListener('submit', event => event.preventDefault());
   let regions;
@@ -497,7 +630,7 @@ async function setupDocuments() {
   regions.forEach(region => regionSelect.add(new Option(region.name, region.id)));
   document.querySelector('#document-sample-note').hidden = !documents.some(entry => entry.sample);
 
-  // The map links here with ?region=<id>.
+  // Older links arrive with ?region=<id>.
   const requestedRegion = new URLSearchParams(window.location.search).get('region');
   if (regions.some(region => region.id === requestedRegion)) regionSelect.value = requestedRegion;
 
@@ -511,20 +644,25 @@ async function setupDocuments() {
         && words.every(word => text.includes(word));
     });
     list.replaceChildren(...matches.map(entry => renderDocument(entry, regions.find(region => region.id === entry.region))));
+    clear.hidden = !(q.value || regionSelect.value || typeSelect.value);
     if (!documents.length) count.textContent = 'No documents have been published yet.';
     else if (!matches.length) count.textContent = 'No documents match. Try another search, region, or type.';
     else count.textContent = `${matches.length} ${matches.length === 1 ? 'document' : 'documents'}`;
   };
   filters.addEventListener('input', update);
+  clear.addEventListener('click', () => { filters.reset(); update(); q.focus(); });
+  document.addEventListener('regionchange', event => { regionSelect.value = event.detail || ''; update(); });
   update();
 }
 
 // Initialize only the features present on the current page.
-if (document.body.dataset.page === 'mission') setupMission();
+if (document.body.dataset.page === 'home') {
+  setupContent().then(setupIntro);
+  setupMap();
+  setupDocuments();
+}
 if (document.body.dataset.page === 'join') {
   setupRegionChoices();
   setupSpecialtyField();
   setupMemberForm();
 }
-if (document.body.dataset.page === 'map') setupMap();
-if (document.body.dataset.page === 'documents') setupDocuments();
