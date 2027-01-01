@@ -5,6 +5,7 @@ const CONFIG = {
 };
 
 const PLACEHOLDER_URL = 'REPLACE_WITH_';
+const SPOTS_PER_REGION = 3;
 
 // Small helpers keep fetched data and displayed text predictable.
 async function loadJson(path) {
@@ -130,6 +131,7 @@ function setupMemberForm() {
       secondChoiceRegion: form.elements.secondChoiceRegion.value,
       whyInterested: whyInput.value.trim(),
       consent: form.elements.consent.checked,
+      listingConsent: form.elements.listingConsent.checked,
       submittedAt: new Date().toISOString()
     };
     const submitButton = form.querySelector('[type="submit"]');
@@ -144,7 +146,9 @@ function setupMemberForm() {
       const result = await response.json();
       if (!response.ok || result.ok !== true) throw new Error('Submission was not accepted.');
       status.dataset.state = 'success';
-      status.textContent = "Thanks! Your submission is pending review. You'll appear on the map once approved.";
+      status.textContent = payload.listingConsent
+        ? "Thanks! Your submission is pending review. You'll appear on the map once approved."
+        : "Thanks! Your submission is pending review. You won't be listed on the public map.";
       form.reset();
       counter.textContent = '0 / 300';
       form.elements.specialty.dispatchEvent(new Event('change'));
@@ -189,33 +193,73 @@ function normalizeRegionId(value, regions) {
   return match?.id || normalized;
 }
 
-// Read the public member CSV when configured; missing or malformed data produces an empty roster.
-async function getMembers(regions) {
-  if (!isConfigured(CONFIG.MEMBERS_CSV_URL)) return [];
+// Read the public member CSV and report everyone it lists: placed members plus a count of those who could not be placed.
+async function getRoster(regions) {
+  const roster = { members: [], unassigned: 0, unknownRegion: 0, incomplete: 0, usesFirstChoice: false, unavailable: false };
+  if (!isConfigured(CONFIG.MEMBERS_CSV_URL)) return roster;
   try {
     const response = await fetch(CONFIG.MEMBERS_CSV_URL);
     if (!response.ok) throw new Error('Member sheet could not be loaded.');
-    return parseCsv(await response.text()).map(row => ({
-      firstName: row.firstname || row.first_name || '',
-      lastInitial: (row.lastinitial || row.last_initial || '').slice(0, 1).toUpperCase(),
-      specialty: row.specialty || '',
-      region: normalizeRegionId(row.region || row.region1 || row.regionid || '', regions)
-    })).filter(member => member.firstName && member.lastInitial && member.specialty && regions.some(region => region.id === member.region));
+    const rows = parseCsv(await response.text());
+    if (rows.length && !('firstname' in rows[0] || 'first_name' in rows[0])) throw new Error('Member sheet has no firstName column.');
+    // Organizers control assignedRegion. Sheets without that column yet still use the older first-choice column.
+    roster.usesFirstChoice = rows.length > 0 && !('assignedregion' in rows[0]);
+    rows.filter(row => Object.values(row).some(Boolean)).forEach(row => {
+      const regionValue = roster.usesFirstChoice ? row.region || row.region1 || row.regionid : row.assignedregion;
+      const member = {
+        firstName: row.firstname || row.first_name || '',
+        lastInitial: (row.lastinitial || row.last_initial || '').slice(0, 1).toUpperCase(),
+        specialty: row.specialty || '',
+        region: normalizeRegionId(regionValue, regions)
+      };
+      if (!member.firstName || !member.lastInitial || !member.specialty) roster.incomplete += 1;
+      else if (!member.region) roster.unassigned += 1;
+      else if (!regions.some(region => region.id === member.region)) roster.unknownRegion += 1;
+      else roster.members.push(member);
+    });
   } catch (error) {
     console.warn('The public member sheet is unavailable.', error);
-    return [];
+    roster.unavailable = true;
   }
+  return roster;
+}
+
+// List every roster problem above the map. Counts only: organizers look up the names in the private sheet.
+function renderRosterNotice(roster, regions) {
+  const notice = document.querySelector('#roster-notice');
+  if (!notice) return;
+  const people = count => `${count} approved ${count === 1 ? 'member is' : 'members are'}`;
+  const messages = [];
+  if (roster.unavailable) messages.push('The member list could not be loaded, so no members are shown. Try again later.');
+  regions.forEach(region => {
+    const count = roster.members.filter(member => member.region === region.id).length;
+    if (count > SPOTS_PER_REGION) messages.push(`${region.name} is over its limit: ${count} members for ${SPOTS_PER_REGION} spots.`);
+  });
+  if (roster.unassigned) messages.push(`${people(roster.unassigned)} not on the map yet: no assigned region.`);
+  if (roster.unknownRegion) messages.push(`${people(roster.unknownRegion)} not on the map: the assigned region is not one of the ${regions.length} project regions.`);
+  if (roster.incomplete) messages.push(`${people(roster.incomplete)} not on the map: first name, last initial, or specialty is missing.`);
+  if (roster.usesFirstChoice && roster.members.length) messages.push('Members are shown in their first-choice region until organizers assign regions.');
+  notice.replaceChildren(...messages.map(message => {
+    const line = document.createElement('p');
+    line.textContent = message;
+    return line;
+  }));
+  notice.hidden = !messages.length;
 }
 
 function renderRegion(region, index, members) {
   const panel = document.querySelector('#region-panel');
-  const regionMembers = members.filter(member => member.region === region.id).slice(0, 3);
+  const regionMembers = members.filter(member => member.region === region.id);
+  const overBy = Math.max(0, regionMembers.length - SPOTS_PER_REGION);
+  const capacityText = `${regionMembers.length} of ${SPOTS_PER_REGION} spots filled`;
+  const capacityDots = Array.from({ length: SPOTS_PER_REGION + overBy }, (_, slot) => `<i class="${slot >= SPOTS_PER_REGION ? 'over' : slot < regionMembers.length ? 'filled' : ''}"></i>`).join('');
+  const overWarning = overBy ? `<p class="capacity-warning">Over the limit by ${overBy}. All ${regionMembers.length} members are listed.</p>` : '';
   const memberList = regionMembers.length
     ? regionMembers.map(member => `<p class="member-entry">${safeText(member.firstName)} ${safeText(member.lastInitial)}.<span>${safeText(member.specialty)}</span></p>`).join('')
     : '<p class="member-entry">No members yet.</p>';
   const history = region.historyOverview;
   const interviewees = region.interviewees.map(interviewee => `<article class="interviewee-entry"><strong>${safeText(interviewee.name)}</strong><span>${safeText(interviewee.role)}</span><span class="interviewee-status">${safeText(interviewee.status)}</span><a href="${safeText(interviewee.notesUrl || '#')}">Notes</a></article>`).join('');
-  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${regionMembers.length} of 3 spots filled</strong><span class="capacity-dots" aria-label="${regionMembers.length} of 3 spots filled">${[0, 1, 2].map(slot => `<i class="${slot < regionMembers.length ? 'filled' : ''}"></i>`).join('')}</span></div>${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
+  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
 }
 
 // Render Natural Earth country boundaries and use one region record for every country interaction.
@@ -237,7 +281,9 @@ async function setupMap() {
     console.error(error);
     return;
   }
-  const members = await getMembers(regions);
+  const roster = await getRoster(regions);
+  const members = roster.members;
+  renderRosterNotice(roster, regions);
   const mapSvg = d3.select(svgElement);
   const mapContent = mapSvg.select('#map-content');
   const tooltip = document.querySelector('#map-tooltip');
@@ -318,7 +364,7 @@ async function setupMap() {
         positionTooltip(event);
       })
       .on('pointermove', (event, feature) => { if (feature.region) positionTooltip(event); })
-      .on('pointerleave', feature => {
+      .on('pointerleave', (event, feature) => {
         if (!feature.region) return;
         hoveredRegionId = null;
         updateHighlight();
