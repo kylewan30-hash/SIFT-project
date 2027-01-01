@@ -1,6 +1,6 @@
 # SIFT Project
 
-A three-page static website for a high-school anti-corruption interviewing project. It uses plain HTML, CSS, vanilla JavaScript, and D3.js for the map; there is no build step or framework.
+A four-page static website for a high-school anti-corruption interviewing project. It uses plain HTML, CSS, vanilla JavaScript, and D3.js for the map; there is no build step or framework.
 
 ## Run locally
 
@@ -23,6 +23,44 @@ All mission-page copy, including section labels and the call to action, is in `d
 - The map uses Natural Earth 1:50m boundaries stored locally in `data/countries.geojson`, so the boundary file is not downloaded at runtime. D3.js itself loads from its CDN.
 - Region descriptions, history text, Google Doc URLs, interviewee names, roles, statuses, and notes URLs are placeholders. Replace them with reviewed content and real document links before publishing. Interview status values should be `Not started`, `Scheduled`, or `Completed`.
 - The map never substitutes sample names when the public roster is blank or unavailable. The public CSV region column should use the region `id` (for example `north-africa`) or the displayed region name.
+
+## Documents page
+
+`documents.html` lists the entries in `data/documents.json`. Visitors can search and filter by region and type. The entries there now are samples with no files behind them.
+
+**This repository and website are public.** Anything in `data/documents.json` can be read by anyone, and deleted text stays in the Git history. Never add private notes, recordings, transcripts, contact details, private Drive links, or the name of an interviewee who has not agreed to be named.
+
+### Set up Google Drive once
+
+Use a shared project Google account if you can. Google shows the owner's name and email address to anyone who opens a publicly shared file.
+
+1. Create a folder named `SIFT Private`. Under **Share > General access**, keep it **Restricted**.
+2. Inside it, create one folder per region. Share each region folder only with the coordinators and that region's team. When someone leaves a team, remove their access. Do not share `SIFT Private` itself with teams, because everything inside a shared folder gets the same access.
+3. For each folder you share, open the sharing settings and turn off **Allow editors to change permissions and share**.
+4. Create a second folder named `SIFT Public`, outside `SIFT Private`. Only approved copies go here.
+
+### Add a document
+
+1. Confirm that the interviewee agreed to publication and that a coordinator approved the final text.
+2. Export the approved version as a PDF, so comments and earlier edits stay behind. Check it for names and other private details.
+3. Upload the PDF to `SIFT Public`. Set that file to **Anyone with the link** and **Viewer**, then copy its link.
+4. Add an entry to `data/documents.json`, with a comma between entries:
+
+   ```json
+   {
+     "title": "Title shown on the page",
+     "type": "interview",
+     "region": "south-america",
+     "date": "2026-10-05",
+     "summary": "Two or three approved sentences.",
+     "url": "https://drive.google.com/file/d/FILE_ID/view"
+   }
+   ```
+
+   `type` is `interview` or `research`. `region` is an `id` from `data/regions.json`. `date` is the publication date, written year-month-day.
+5. Open the page in a private browser window and check that the link works without signing in.
+
+Delete the sample entries when you add the first real document. If an entry does not appear, the browser console gives the reason.
 
 ## Connect the member questionnaire
 
@@ -191,5 +229,6 @@ The site intentionally does not collect last names, email addresses, phone numbe
 - `index.html`: editable mission, process, end product, and standards.
 - `join.html`: validated member-interest form.
 - `map.html`: zoomable, pannable Natural Earth map and regional member/interview details.
+- `documents.html`: searchable list of public interviews and research.
 
 Phase 2 work such as essays, themes, and handbooks is not included.

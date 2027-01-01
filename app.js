@@ -259,7 +259,7 @@ function renderRegion(region, index, members) {
     : '<p class="member-entry">No members yet.</p>';
   const history = region.historyOverview;
   const interviewees = region.interviewees.map(interviewee => `<article class="interviewee-entry"><strong>${safeText(interviewee.name)}</strong><span>${safeText(interviewee.role)}</span><span class="interviewee-status">${safeText(interviewee.status)}</span><a href="${safeText(interviewee.notesUrl || '#')}">Notes</a></article>`).join('');
-  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
+  panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
 }
 
 // Render Natural Earth country boundaries and use one region record for every country interaction.
@@ -401,6 +401,75 @@ async function setupMap() {
   drawMap();
 }
 
+const DOCUMENT_TYPES = { interview: 'Interview', research: 'Research' };
+
+// Return the reason an entry cannot be listed, or an empty string when it is usable.
+function documentProblem(entry, regions) {
+  if (!entry?.title) return 'the title is missing';
+  if (!Object.hasOwn(DOCUMENT_TYPES, entry.type)) return 'type must be "interview" or "research"';
+  if (!regions.some(region => region.id === entry.region)) return 'region must be an id from data/regions.json';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || Number.isNaN(Date.parse(entry.date))) return 'date must look like 2026-10-05';
+  if (!entry.sample && !/^https:\/\//.test(entry.url)) return 'url must start with https://';
+  return '';
+}
+
+function renderDocument(entry, region) {
+  const item = document.createElement('li');
+  item.className = 'document-entry';
+  const date = new Date(entry.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const action = entry.sample
+    ? '<span class="document-sample">Sample, no file</span>'
+    : `<a class="button button-secondary" href="${safeText(entry.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${safeText(entry.title)} in a new tab">Open <span aria-hidden="true">↗</span></a>`;
+  item.innerHTML = `<div><h2>${safeText(entry.title)}</h2><p class="document-meta">${DOCUMENT_TYPES[entry.type]}, ${safeText(region.name)}, <time datetime="${safeText(entry.date)}">${date}</time></p><p class="document-summary">${safeText(entry.summary)}</p></div>${action}`;
+  return item;
+}
+
+// List public documents only. Everything in data/documents.json is public, even entries this page skips.
+async function setupDocuments() {
+  const filters = document.querySelector('#document-filters');
+  const list = document.querySelector('#document-list');
+  const count = document.querySelector('#document-count');
+  const { q, region: regionSelect, type: typeSelect } = filters.elements;
+  filters.addEventListener('submit', event => event.preventDefault());
+  let regions;
+  let documents;
+  try {
+    [regions, documents] = await Promise.all([loadJson('data/regions.json'), loadJson('data/documents.json')]);
+  } catch (error) {
+    count.textContent = 'Documents are temporarily unavailable.';
+    console.error(error);
+    return;
+  }
+  documents = documents.filter((entry, index) => {
+    const problem = documentProblem(entry, regions);
+    if (problem) console.warn(`data/documents.json entry ${index + 1} is not shown: ${problem}.`);
+    return !problem;
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  regions.forEach(region => regionSelect.add(new Option(region.name, region.id)));
+  document.querySelector('#document-sample-note').hidden = !documents.some(entry => entry.sample);
+
+  // The map links here with ?region=<id>.
+  const requestedRegion = new URLSearchParams(window.location.search).get('region');
+  if (regions.some(region => region.id === requestedRegion)) regionSelect.value = requestedRegion;
+
+  const update = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = documents.filter(entry => {
+      const region = regions.find(candidate => candidate.id === entry.region);
+      const text = [entry.title, entry.summary, region.name, DOCUMENT_TYPES[entry.type]].join(' ').toLowerCase();
+      return (!regionSelect.value || entry.region === regionSelect.value)
+        && (!typeSelect.value || entry.type === typeSelect.value)
+        && words.every(word => text.includes(word));
+    });
+    list.replaceChildren(...matches.map(entry => renderDocument(entry, regions.find(region => region.id === entry.region))));
+    if (!documents.length) count.textContent = 'No documents have been published yet.';
+    else if (!matches.length) count.textContent = 'No documents match. Try another search, region, or type.';
+    else count.textContent = `${matches.length} ${matches.length === 1 ? 'document' : 'documents'}`;
+  };
+  filters.addEventListener('input', update);
+  update();
+}
+
 // Initialize only the features present on the current page.
 if (document.body.dataset.page === 'mission') setupMission();
 if (document.body.dataset.page === 'join') {
@@ -409,3 +478,4 @@ if (document.body.dataset.page === 'join') {
   setupMemberForm();
 }
 if (document.body.dataset.page === 'map') setupMap();
+if (document.body.dataset.page === 'documents') setupDocuments();
