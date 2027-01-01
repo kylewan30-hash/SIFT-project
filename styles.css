@@ -110,15 +110,20 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .map-caption { color: #46595d; font: 10px var(--mono); letter-spacing: .04em; }
 .map-caption span { padding: 0 7px; color: var(--accent); }
 .zoom-controls { display: flex; gap: 5px; }
+.zoom-controls[hidden] { display: none; }
 .zoom-controls button { width: 34px; height: 34px; border: 1px solid var(--line); background: transparent; color: var(--navy); font-size: 20px; line-height: 1; cursor: pointer; }
 .zoom-controls button:hover { background: var(--navy); color: white; }
-#world-map { width: 100%; display: block; margin: 13px 0 0; overflow: hidden; touch-action: none; cursor: grab; }
-#world-map:active { cursor: grabbing; }
-.country { stroke: var(--paper); stroke-width: .65px; vector-effect: non-scaling-stroke; }
-.neutral-country { cursor: default; }
-.region-country { cursor: pointer; transition: filter .14s ease; }
-.region-country.is-highlighted { filter: brightness(1.14); stroke: var(--navy); stroke-width: 1.2px; }
-.region-country:focus-visible { outline: none; stroke: #111; stroke-width: 2px; }
+#world-globe { position: relative; width: 100%; height: min(600px, 100vw - 40px); margin: 13px 0; overflow: hidden; touch-action: none; cursor: grab; }
+#world-globe:active { cursor: grabbing; }
+#world-globe.is-over-region canvas { cursor: pointer; }
+#world-globe.is-unavailable { height: auto; cursor: auto; touch-action: auto; }
+#world-globe.is-unavailable .globe-message { position: static; min-height: 120px; }
+.globe-message { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; color: var(--muted); text-align: center; }
+.region-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.region-buttons button { min-height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); background: var(--white); color: var(--navy); font-size: 13px; cursor: pointer; }
+.region-buttons button:hover { border-color: var(--navy); }
+.region-buttons button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: white; }
+.region-buttons i { width: 10px; height: 10px; border-radius: 50%; }
 .map-tooltip { position: absolute; z-index: 5; max-width: 220px; padding: 7px 10px; background: var(--navy); color: white; font: 11px var(--mono); pointer-events: none; }
 .map-tooltip[hidden] { display: none; }
 .zoom-controls #zoom-reset { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 9px; font: 11px var(--mono); }

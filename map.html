@@ -8,6 +8,7 @@
   <title>SIFT Project | Map</title>
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js" integrity="sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT" crossorigin="anonymous" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-page="map">
@@ -22,17 +23,18 @@
     </nav>
   </header>
   <main id="main" class="map-page">
-    <div class="map-heading"><div><p class="eyebrow">Research areas</p><h1>SIFT Project map</h1></div><p>Select a highlighted country to see its region, team, and current work.</p></div>
+    <div class="map-heading"><div><p class="eyebrow">Research areas</p><h1>SIFT Project map</h1></div><p>Spin the globe and select a colored country to see its region, team, and current work.</p></div>
     <div id="roster-notice" class="roster-notice" role="status" hidden></div>
     <div class="map-layout">
       <section class="map-visual" aria-label="Interactive project regions">
-        <div class="map-toolbar"><span class="map-caption">COUNTRY BOUNDARIES <span> / </span> 05 REGIONS</span><div class="zoom-controls" aria-label="Map controls"><button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" id="zoom-reset" title="Reset view">↺ <span>Reset view</span></button></div></div>
-        <svg id="world-map" role="group" aria-label="World map with five interactive research regions"><g id="map-content"></g></svg>
+        <div class="map-toolbar"><span class="map-caption">COUNTRY BOUNDARIES <span> / </span> 05 REGIONS</span><div class="zoom-controls" aria-label="Globe controls"><button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" id="zoom-reset" title="Reset view">↺ <span>Reset view</span></button></div></div>
+        <div id="world-globe"><p class="globe-message">Loading the globe…</p></div>
         <div id="map-tooltip" class="map-tooltip" role="tooltip" hidden></div>
-        <div class="map-legend"><span class="legend-dot"></span><span>Highlighted countries belong to a SIFT region</span><span class="legend-hint">Scroll or pinch to zoom · drag to pan</span></div>
+        <div class="map-legend"><span class="legend-dot"></span><span>Colored countries belong to a SIFT region</span><span class="legend-hint">Drag to spin · scroll or pinch to zoom</span></div>
+        <div id="region-buttons" class="region-buttons" role="group" aria-label="Project regions"></div>
       </section>
       <aside class="region-panel" id="region-panel" aria-live="polite" aria-label="Selected region details">
-        <div class="panel-empty"><span class="panel-number">REGION / 00</span><h2>Choose a region</h2><p>Select a highlighted country to see regional details.</p><span class="panel-rule"></span><p class="panel-small">Map boundaries follow Natural Earth country data.</p></div>
+        <div class="panel-empty"><span class="panel-number">REGION / 00</span><h2>Choose a region</h2><p>Select a colored country, or use the region buttons, to see regional details.</p><span class="panel-rule"></span><p class="panel-small">Map boundaries follow Natural Earth country data.</p></div>
       </aside>
     </div>
   </main>
