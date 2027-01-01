@@ -26,31 +26,62 @@ All mission-page copy, including section labels and the call to action, is in `d
 
 ## Connect the member questionnaire
 
-1. Create a Google Sheet with a `Responses` tab and a `Public` tab. Set the `Responses` headers in this exact order: `submittedAt`, `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `approved`, `listingConsent`. This puts `firstName` in column B, `approved` in column J, and `listingConsent` in column K. If you already have response rows, move the existing values into this column order before using the updated script. Interview consent is checked by the script but is not saved in the response row. The separate, optional choice to appear on the public map is saved as `yes` or `no` in `listingConsent`. If your sheet already has the first ten headers, the script adds `listingConsent` to K1 with the next response.
+1. Create a Google Sheet with a `Responses` tab and a `Public` tab. Set the `Responses` headers in this exact order: `submittedAt`, `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `approved`, `listingConsent`. This puts `firstName` in column B, `approved` in column J, and `listingConsent` in column K. If you already have response rows, move the existing values into this column order before using the updated script. Interview consent is checked by the script but is not saved in the response row. The separate, optional choice to appear on the public map is saved as `yes` or `no` in `listingConsent`. If your sheet already has the first ten headers, the script adds `listingConsent` to K1 with the next response. Then add one more header, `assignedRegion`, in L1. Organizers fill in columns J and L; the script never writes to L.
 2. In the response spreadsheet, choose **Extensions > Apps Script** and paste the script below into the editor. Set `RESPONSE_SPREADSHEET_ID` to the ID in that spreadsheet's URL (the text between `/d/` and `/edit`).
 3. In Apps Script, choose **Deploy > New deployment > Web app**. Set **Execute as** to your account and select an access level that permits your intended student users to submit. Review your school’s privacy rules before making the deployment available. Authorize and deploy it.
 4. Open the deployed `/exec` URL in a browser. The health check should return JSON with `"ok": true`. If it returns `"ok": false`, verify the spreadsheet ID and that the deployment owner can edit that spreadsheet.
 5. After changing Apps Script code, update the deployment to a **New version** in **Deploy > Manage deployments**. Copy its web app URL ending in `/exec` into `CONFIG.FORM_ENDPOINT` at the top of `app.js` if the URL changed.
-6. On the `Public` tab, set the four headers in cells A1:D1 to `firstName`, `lastInitial`, `specialty`, and `region1`. Add these formulas in row 2:
+6. On the `Public` tab, set the four headers in cells A1:D1 to `firstName`, `lastInitial`, `specialty`, and `assignedRegion`. Add these formulas in row 2:
    - A2: `=IFNA(FILTER(Responses!B2:B, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies first names from column B only for rows with `yes` in both column J (approved by you) and column K (the member agreed to be listed).
    - B2: `=IFNA(FILTER(Responses!C2:C, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's last initial from column C.
    - C2: `=IFNA(FILTER(Responses!E2:E, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's specialty from column E.
-   - D2: `=IFNA(FILTER(Responses!G2:G, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's first-choice region from column G. All four formulas return a blank instead of an error when no matching rows exist.
-7. Publish the `Public` tab as CSV: choose **File > Share > Publish to web**, select only `Public` and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`. This keeps grades, interest levels, second-choice regions, questionnaire answers, and consent records private. The map counts only members who are both approved and agreed to be listed. Never type `yes` in column K for someone who has not agreed.
+   - D2: `=IFNA(FILTER(Responses!L2:L, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's organizer-assigned region from column L. All four formulas return a blank instead of an error when no matching rows exist.
+7. Publish the `Public` tab as CSV: choose **File > Share > Publish to web**, select only `Public` and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`. This keeps grades, interest levels, first- and second-choice regions, questionnaire answers, and consent records private. The map counts only members who are both approved and agreed to be listed. Never type `yes` in column K for someone who has not agreed.
 
 ### Update an existing sheet and script
 
-Do these steps in order, and publish the updated `join.html` and `app.js` last. Otherwise the old script would discard a member's choice not to be listed.
+Do these steps in order. The website is published near the end because the old script would discard a member's choice not to be listed.
 
 1. Open the response spreadsheet and choose **Extensions > Apps Script**.
 2. Replace all the code in the editor with the script below, check that `RESPONSE_SPREADSHEET_ID` is your sheet's ID, and save.
 3. Choose **Deploy > Manage deployments**, select the pencil icon, set **Version** to **New version**, and choose **Deploy**. Editing the existing deployment keeps the same URL, so `app.js` does not need to change.
 4. In the `Responses` tab, type `listingConsent` in cell K1. Members who joined earlier were never asked, so ask each of them and type `yes` in column K only for those who agree.
-5. In the `Public` tab, replace the formulas in A2:D2 with the four in step 6 above. Anyone without `yes` in column K leaves the map.
-6. Publish the updated website, then send a test response with the made-up first name `=1+1`. The sheet should show `=1+1`, not `2`. Delete the test row afterwards.
-7. Choose **Share** in the spreadsheet. Its ID is in this public README, so **General access** should be **Restricted**, and only people who need the responses should be listed.
+5. In the `Responses` tab, type `assignedRegion` in cell L1. Fill in column L for every member with `yes` in column J (see "Assign members to regions" below).
+6. In the `Public` tab, replace the formulas in A2:D2 with the four in step 6 above. Leave D1 as `region1` for now so the current website keeps working. Anyone without `yes` in column K leaves the map.
+7. Publish the updated website.
+8. In the `Public` tab, change cell D1 from `region1` to `assignedRegion`. Wait several minutes, reload the map, and check that the message about first-choice regions is gone.
+9. Send a test response with the made-up first name `=1+1`. The sheet should show `=1+1`, not `2`. Delete the test row afterwards.
+10. Choose **Share** in the spreadsheet. Its ID is in this public README, so **General access** should be **Restricted**, and only people who need the responses should be listed.
 
-The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `region1`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, empty, or unavailable, each selected region shows `No members yet.` and a `0 of 3 spots filled` capacity indicator.
+The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `assignedRegion`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, or the roster is empty, each selected region shows `No members yet.` and a `0 of 3 spots filled` capacity indicator. If the roster cannot be loaded, the map page says so above the map.
+
+## Assign members to regions
+
+Organizers decide where each member goes. The member's first and second choices (columns G and H) are only there to help you decide.
+
+1. In `Responses`, read the member's choices in columns G and H.
+2. Type the region in column L, `assignedRegion`: `South America`, `India`, `North Africa`, `Southeast Asia`, or `Eastern Europe`. To prevent typos, you can select L2 to the bottom of the column, choose **Insert > Dropdown**, and add those five names.
+3. Type `yes` in column J, `approved`. Only members with `yes` in both column J and column K (`listingConsent`) appear on the map.
+
+To move someone, change column L. Google can take several minutes to refresh the published list.
+
+The map page shows a warning when:
+
+- a region has more than three listed members (everyone is still listed, and the region panel says how far over it is);
+- a listed member has no assigned region, or a region name the site does not recognize;
+- a listed member is missing a first name, last initial, or specialty.
+
+These warnings are on the public page, so they give counts only, never names. To find the person, look in `Responses` for a row with `yes` in column J and a blank or misspelled column L.
+
+### Count every approved member, including unlisted ones
+
+Members who chose not to be listed still take up a spot, but the public map cannot count them. Add a private tab named `Region check` for the full count. Do not publish it.
+
+1. In A1:C1, type `Region`, `Members`, `Status`.
+2. In A2:A6, type the five region names exactly as above. In A7, type `No valid region`.
+3. In B2, enter `=COUNTIFS(Responses!J$2:J, "yes", Responses!L$2:L, A2)` and copy it down to B6.
+4. In C2, enter `=IF(B2>3, "Over by "&(B2-3), "OK")` and copy it down to C6.
+5. In B7, enter `=COUNTIF(Responses!J2:J, "yes")-SUM(B2:B6)`. In C7, enter `=IF(B7>0, "Assign a region", "OK")`.
 
 ## Google Apps Script receiver
 
