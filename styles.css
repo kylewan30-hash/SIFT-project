@@ -151,6 +151,18 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .interviewee-entry a { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--accent-dark); font-size: 12px; text-underline-offset: 2px; }
 .placeholder-note { margin: 12px 0 0; color: var(--muted); font: 9px var(--mono); text-transform: uppercase; }
 
+.documents-page { max-width: 1440px; min-height: calc(100vh - 144px); padding: 62px clamp(24px, 10vw, 144px) 96px; margin: auto; }
+.documents-page .page-intro { margin-bottom: 34px; }
+.document-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 18px; }
+.document-sample-note { padding: 11px 14px; margin: 22px 0 0; background: var(--mint); font-size: 14px; }
+.document-count { margin: 24px 0 12px; color: var(--muted); font-size: 14px; }
+.document-list { padding: 0; margin: 0; border-top: 1px solid var(--line); list-style: none; }
+.document-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 22px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.document-entry h2 { margin: 0; font: 500 23px/1.25 var(--serif); }
+.document-meta { margin: 5px 0 7px; color: var(--muted); font-size: 13px; }
+.document-summary { max-width: 68ch; margin: 0; color: #405257; font-size: 15px; }
+.document-sample { padding: 5px 10px; background: var(--mint); font-size: 13px; }
+
 @media (max-width: 760px) {
   .site-header { height: 66px; padding: 0 18px; }
   .brand { gap: 8px; font-size: 13px; }
@@ -169,6 +181,10 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .form-page { padding: 45px 23px 72px; }
   .page-intro h1, .map-heading h1 { font-size: 46px; }
   .page-intro { margin-bottom: 32px; }
+  .documents-page { padding: 45px 23px 72px; }
+  .document-filters { grid-template-columns: 1fr 1fr; }
+  .document-filters .field:first-child { grid-column: 1 / -1; }
+  .document-entry { grid-template-columns: 1fr; justify-items: start; }
   .map-page { padding: 41px 20px 55px; }
   .map-heading { align-items: flex-start; flex-direction: column; gap: 13px; }
   .map-heading > p { max-width: 450px; }

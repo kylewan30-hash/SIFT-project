@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Sample: Interview summary, South America",
+    "type": "interview",
+    "region": "south-america",
+    "date": "2026-10-05",
+    "summary": "Made-up entry. A real one would give two or three approved sentences on what the interview covered.",
+    "url": "",
+    "sample": true
+  },
+  {
+    "title": "Sample: Regional history overview, South America",
+    "type": "research",
+    "region": "south-america",
+    "date": "2026-09-21",
+    "summary": "Made-up entry. A real one would describe the political and historical context the overview covers.",
+    "url": "",
+    "sample": true
+  },
+  {
+    "title": "Sample: Public records guide, India",
+    "type": "research",
+    "region": "india",
+    "date": "2026-10-12",
+    "summary": "Made-up entry. A real one would explain which public records the team used and where to find them.",
+    "url": "",
+    "sample": true
+  },
+  {
+    "title": "Sample: Interview takeaways, North Africa",
+    "type": "interview",
+    "region": "north-africa",
+    "date": "2026-11-02",
+    "summary": "Made-up entry. A real one would list the main takeaways the interviewee agreed to make public.",
+    "url": "",
+    "sample": true
+  },
+  {
+    "title": "Sample: Interview summary, Eastern Europe",
+    "type": "interview",
+    "region": "eastern-europe",
+    "date": "2026-11-16",
+    "summary": "Made-up entry. A real one would give two or three approved sentences on what the interview covered.",
+    "url": "",
+    "sample": true
+  }
+]
