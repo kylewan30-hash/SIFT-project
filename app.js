@@ -79,7 +79,7 @@ function setupIntro(content) {
     else player.pause();
   };
   toggle.addEventListener('click', () => { playing = !playing; update(); });
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(intro);
+  new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; update(); }).observe(intro);
   update();
 }
 
@@ -430,17 +430,45 @@ function createGlobe(container, features, { onHover, onSelect }) {
   const controls = globe.controls();
   controls.minDistance = globe.getGlobeRadius() * 1.25;
   controls.maxDistance = globe.getGlobeRadius() * 3.6;
-  // The globe turns slowly until someone uses it.
-  controls.autoRotate = !reducedMotion;
-  controls.autoRotateSpeed = 0.5;
-  const stopTurning = () => { controls.autoRotate = false; };
-  container.addEventListener('pointerdown', stopTurning);
+  // The globe spins on its own. It waits while someone is using it or has a region open, then carries on.
+  const spinButton = document.querySelector('#globe-spin');
+  let wantsSpin = !reducedMotion;
+  let regionOpen = false;
+  let idleTimer = null;
+  controls.autoRotateSpeed = 1.2;
+  const updateSpin = () => {
+    clearTimeout(idleTimer);
+    controls.autoRotate = wantsSpin && !regionOpen;
+    spinButton.textContent = controls.autoRotate ? 'Stop spin' : 'Spin';
+  };
+  const waitThenSpin = () => {
+    controls.autoRotate = false;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(updateSpin, 2500);
+  };
+  container.addEventListener('pointerdown', () => {
+    waitThenSpin();
+    clearTimeout(idleTimer);
+    const release = () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      waitThenSpin();
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+  });
+  spinButton.addEventListener('click', () => {
+    wantsSpin = !(wantsSpin && !regionOpen);
+    regionOpen = false;
+    updateSpin();
+  });
+  updateSpin();
   // A plain scroll moves the page. Zooming takes the buttons, a pinch, or Ctrl + scroll.
   container.addEventListener('wheel', event => { if (!event.ctrlKey) event.stopPropagation(); }, { capture: true });
 
   new ResizeObserver(() => globe.width(container.clientWidth).height(container.clientHeight)).observe(container);
   // Stop drawing while the globe is scrolled out of view, to save battery on phones.
-  new IntersectionObserver(([entry]) => entry.isIntersecting ? globe.resumeAnimation() : globe.pauseAnimation()).observe(container);
+  new IntersectionObserver(entries => entries.at(-1).isIntersecting ? globe.resumeAnimation() : globe.pauseAnimation()).observe(container);
 
   globe.pointOfView(moveTime ? { ...home, lng: home.lng - 110 } : home);
   if (moveTime) globe.pointOfView(home, 2200);
@@ -455,14 +483,19 @@ function createGlobe(container, features, { onHover, onSelect }) {
     flyTo(regionId) {
       const countries = features.filter(feature => feature.regionId === regionId);
       if (!countries.length) return;
-      stopTurning();
+      regionOpen = true;
+      updateSpin();
       const center = d3.geoCentroid({ type: 'FeatureCollection', features: countries });
       const radius = Math.max(...countries.map(country => d3.geoDistance(center, d3.geoCentroid(country)) + Math.sqrt(d3.geoArea(country) / Math.PI)));
       globe.pointOfView({ lat: center[1], lng: center[0], altitude: Math.min(1.9, Math.max(1.3, radius * 2.6)) }, moveTime);
     },
     zoomBy(factor) {
-      stopTurning();
+      if (!regionOpen) waitThenSpin();
       globe.pointOfView({ altitude: Math.min(2.6, Math.max(0.25, globe.pointOfView().altitude / factor)) }, moveTime / 3);
+    },
+    closeRegion() {
+      regionOpen = false;
+      updateSpin();
     },
     reset() { globe.pointOfView(home, moveTime); }
   };
@@ -517,7 +550,7 @@ async function setupMap() {
       renderRegion(region, roster);
       regionButtons.querySelector(`[data-region="${region.id}"]`).after(panel);
       globe?.flyTo(region.id);
-    }
+    } else globe?.closeRegion();
     document.dispatchEvent(new CustomEvent('regionchange', { detail: selectedRegionId }));
   };
 
