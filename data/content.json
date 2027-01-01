@@ -5,6 +5,7 @@
   "globeTitle": "Where we work",
   "missionLabel": "Mission",
   "mission": "SIFT Project is a student-led initiative that studies corruption by talking directly to the people who understand it. Through carefully conducted interviews and careful research, we look past the headlines to see how corruption works in different regions, what it costs communities, and what helps to counter it. Our work is built on accuracy, consent, and respect for the people who share their experiences.",
+  "missionHighlights": ["talking directly to the people who understand it", "accuracy, consent, and respect"],
   "howWeWorkTitle": "How we work",
   "howWeWork": [
     {

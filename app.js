@@ -44,6 +44,7 @@ async function setupContent() {
       const value = content[element.dataset.content];
       if (typeof value === 'string') element.textContent = value;
     });
+    highlightMission(content.missionHighlights);
     document.querySelectorAll('[data-content-list]').forEach(list => {
       const items = content[list.dataset.contentList];
       if (!Array.isArray(items)) return;
@@ -66,11 +67,11 @@ async function setupContent() {
   return content;
 }
 
-// Opening screen: the intro video when content.json names one, otherwise a page of covered text that keeps uncovering itself.
+// Opening screen: the intro video when content.json names one, otherwise the microphone picture.
 function setupIntro(content) {
   const intro = document.querySelector('#intro');
   const toggle = document.querySelector('#intro-toggle');
-  const player = content.introVideo ? createIntroVideo(content.introVideo) : createIntroWall(content);
+  const player = content.introVideo ? createIntroVideo(content.introVideo) : createIntroPicture();
   let playing = !reducedMotion;
   let visible = true;
   const update = () => {
@@ -92,7 +93,7 @@ function createIntroVideo(source) {
   video.loop = true;
   video.playsInline = true;
   video.className = 'intro-video';
-  document.querySelector('#intro-wall').replaceWith(video);
+  document.querySelector('#intro-picture').replaceWith(video);
   document.querySelector('#intro-note').hidden = true;
   sound.hidden = false;
   sound.addEventListener('click', () => {
@@ -105,74 +106,28 @@ function createIntroVideo(source) {
   };
 }
 
-// The covered words are the project's own mission and standards, so whatever gets uncovered is real text.
-function createIntroWall(content) {
-  const wall = document.querySelector('#intro-wall');
-  const headline = document.querySelector('.intro-headline');
-  const entries = [...(content.standards || []), ...(content.howWeWork || [])];
-  const words = [content.mission, ...entries.map(entry => entry.description), content.endProduct].filter(Boolean).join(' ').split(/\s+/).filter(Boolean);
-  const closeTimers = new Map();
-  let lines = [];
-  let timer = null;
-  let wallWidth = 0;
-
-  const uncover = (spans, duration) => spans.forEach(span => {
-    span.classList.add('is-open');
-    clearTimeout(closeTimers.get(span));
-    closeTimers.set(span, setTimeout(() => span.classList.remove('is-open'), duration));
-  });
-
-  const uncoverRandom = () => {
-    const line = lines[Math.floor(Math.random() * lines.length)];
-    if (!line) return;
-    const length = 3 + Math.floor(Math.random() * 5);
-    const start = Math.floor(Math.random() * Math.max(1, line.length - length));
-    uncover(line.slice(start, start + length), 2800);
-  };
-
-  const build = () => {
-    wallWidth = wall.clientWidth;
-    closeTimers.forEach(clearTimeout);
-    closeTimers.clear();
-    const lineHeight = parseFloat(getComputedStyle(wall).lineHeight);
-    const count = words.length ? Math.ceil(wall.clientWidth * wall.clientHeight / (lineHeight * 60)) : 0;
-    wall.replaceChildren(...Array.from({ length: count }, (_, index) => {
-      const span = document.createElement('span');
-      span.textContent = words[index % words.length];
-      return [span, ' '];
-    }).flat());
-
-    const covered = headline.getBoundingClientRect();
-    const top = wall.getBoundingClientRect().top;
-    const byLine = new Map();
-    const measured = [...wall.children].map(span => [span, span.offsetTop]);
-    measured.forEach(([span, offset]) => {
-      // Skip words nobody can see: below the edge, or behind the headline on a narrow screen.
-      if (offset > wall.clientHeight) return;
-      if (window.innerWidth < 760 && offset + top > covered.top - lineHeight && offset + top < covered.bottom) return;
-      if (!byLine.has(offset)) byLine.set(offset, []);
-      byLine.get(offset).push(span);
-    });
-    lines = [...byLine.values()];
-    if (reducedMotion) lines.filter((_, index) => index % 3 === 1).forEach(line => line.slice(2, 7).forEach(span => span.classList.add('is-open')));
-  };
-
-  wall.addEventListener('pointermove', event => {
-    if (event.target === wall) return;
-    const line = lines.find(candidate => candidate.includes(event.target));
-    if (!line) return;
-    const index = line.indexOf(event.target);
-    uncover(line.slice(Math.max(0, index - 2), index + 3), 1600);
-  });
-
-  build();
-  document.fonts.ready.then(build);
-  // Phones change the height while scrolling, so only a new width lays the text out again.
-  new ResizeObserver(() => { if (wall.clientWidth !== wallWidth) build(); }).observe(wall);
+// Until there is a video, the opening picture sways gently. The same button pauses it.
+function createIntroPicture() {
+  const picture = document.querySelector('#intro-picture');
   return {
-    play() { timer ??= setInterval(uncoverRandom, 420); },
-    pause() { clearInterval(timer); timer = null; }
+    play: () => picture.classList.remove('is-paused'),
+    pause: () => picture.classList.add('is-paused')
   };
+}
+
+// Mark the phrases listed in "missionHighlights" wherever they appear in the mission text.
+function highlightMission(phrases) {
+  const copy = document.querySelector('.mission-copy');
+  if (!copy || !Array.isArray(phrases)) return;
+  phrases.filter(phrase => typeof phrase === 'string' && phrase).forEach(phrase => {
+    const text = [...copy.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.data.includes(phrase));
+    if (!text) return;
+    const range = document.createRange();
+    const start = text.data.indexOf(phrase);
+    range.setStart(text, start);
+    range.setEnd(text, start + phrase.length);
+    range.surroundContents(document.createElement('mark'));
+  });
 }
 
 // The region list is shared with the join form to keep its options in sync with the map.
@@ -409,7 +364,7 @@ function createGlobe(container, features, { onHover, onSelect }) {
   let highlighted = new Set();
   const isHighlighted = feature => highlighted.has(feature.regionId);
   const capColor = feature => {
-    if (!feature.region) return '#767d79';
+    if (!feature.region) return '#3b3f46';
     return isHighlighted(feature) ? d3.color(feature.region.color).brighter(0.5).formatHex() : feature.region.color;
   };
 
@@ -418,14 +373,14 @@ function createGlobe(container, features, { onHover, onSelect }) {
     .showAtmosphere(false)
     .polygonsTransitionDuration(0)
     .polygonLabel(() => '')
-    .polygonSideColor(() => 'rgba(0,0,0,.6)')
+    .polygonSideColor(() => 'rgba(18,18,20,.35)')
     .polygonCapColor(capColor)
-    .polygonStrokeColor(feature => isHighlighted(feature) ? '#ffe92e' : feature.region ? '#151716' : '#4a504d')
+    .polygonStrokeColor(feature => isHighlighted(feature) ? '#121214' : feature.region ? '#ffffff' : '#70757d')
     .polygonAltitude(feature => isHighlighted(feature) ? 0.025 : 0.008)
     .onPolygonHover(feature => onHover(feature?.regionId || null))
     .onPolygonClick(feature => { if (feature.regionId) onSelect(feature.regionId); })
     .polygonsData(features);
-  globe.globeMaterial().color.set('#39413e');
+  globe.globeMaterial().color.set('#f4f8fb');
   globe.renderer().setPixelRatio(Math.min(2, window.devicePixelRatio));
   const controls = globe.controls();
   controls.minDistance = globe.getGlobeRadius() * 1.25;
