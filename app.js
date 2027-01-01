@@ -262,15 +262,78 @@ function renderRegion(region, index, members) {
   panel.innerHTML = `<div class="region-content"><span class="panel-number">REGION / ${String(index + 1).padStart(2, '0')}</span><h2>${safeText(region.name)}</h2><p class="region-description">${safeText(region.description)}</p><section class="panel-section member-section"><h3>Members</h3><div class="capacity-row"><strong>${capacityText}</strong><span class="capacity-dots" aria-hidden="true">${capacityDots}</span></div>${overWarning}${memberList}</section><section class="panel-section history-section"><h3>${safeText(history.title)}</h3><p>${safeText(history.description)}</p><a class="button button-secondary" href="${safeText(history.docUrl || '#')}" ${history.docUrl && history.docUrl !== '#' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Google Doc placeholder <span aria-hidden="true">↗</span></a></section><section class="panel-section"><h3>Interviewees</h3><div class="interviewee-list">${interviewees}</div></section><section class="panel-section"><h3>Documents</h3><a class="button button-secondary" href="documents.html?region=${encodeURIComponent(region.id)}">See public documents</a></section><p class="placeholder-note">${region.placeholder ? 'Placeholder content · replace before publishing' : 'Project information'}</p></div>`;
 }
 
-// Render Natural Earth country boundaries and use one region record for every country interaction.
-async function setupMap() {
-  const svgElement = document.querySelector('#world-map');
-  if (!svgElement) return;
-  const panel = document.querySelector('#region-panel');
-  if (!window.d3) {
-    panel.textContent = 'The map library could not be loaded. Check your connection and reload the page.';
-    return;
+// Build the globe with globe.gl. Returns null when 3D graphics are unavailable, so the region buttons still work alone.
+function createGlobe(container, features, { onHover, onSelect }) {
+  if (!window.Globe || !window.d3) return null;
+  let globe;
+  try {
+    globe = new window.Globe(container, { animateIn: false });
+  } catch (error) {
+    console.error(error);
+    container.replaceChildren();
+    return null;
   }
+  const home = { lat: 15, lng: 40, altitude: 1.6 };
+  const moveTime = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
+  let highlighted = new Set();
+  const isHighlighted = feature => highlighted.has(feature.regionId);
+  const capColor = feature => {
+    if (!feature.region) return '#cdd5d1';
+    return isHighlighted(feature) ? d3.color(feature.region.color).brighter(0.5).formatHex() : feature.region.color;
+  };
+
+  globe
+    .backgroundColor('rgba(0,0,0,0)')
+    .showAtmosphere(false)
+    .polygonsTransitionDuration(0)
+    .polygonLabel(() => '')
+    .polygonSideColor(() => 'rgba(16,35,46,.6)')
+    .polygonCapColor(capColor)
+    .polygonStrokeColor(feature => isHighlighted(feature) ? '#10232e' : feature.region ? '#f5f4ed' : '#8c9b97')
+    .polygonAltitude(feature => isHighlighted(feature) ? 0.025 : 0.008)
+    .onPolygonHover(feature => onHover(feature?.regionId || null))
+    .onPolygonClick(feature => { if (feature.regionId) onSelect(feature.regionId); })
+    .polygonsData(features);
+  globe.globeMaterial().color.set('#24404c');
+  globe.renderer().setPixelRatio(Math.min(2, window.devicePixelRatio));
+  const controls = globe.controls();
+  controls.minDistance = globe.getGlobeRadius() * 1.25;
+  controls.maxDistance = globe.getGlobeRadius() * 3.6;
+
+  new ResizeObserver(() => globe.width(container.clientWidth).height(container.clientHeight)).observe(container);
+  // Stop drawing while the globe is scrolled out of view, to save battery on phones.
+  new IntersectionObserver(([entry]) => entry.isIntersecting ? globe.resumeAnimation() : globe.pauseAnimation()).observe(container);
+
+  globe.pointOfView(moveTime ? { ...home, lng: home.lng - 110 } : home);
+  if (moveTime) globe.pointOfView(home, 2200);
+
+  return {
+    highlight(regionIds) {
+      highlighted = new Set(regionIds);
+      // Setting an accessor again makes globe.gl redraw the countries.
+      globe.polygonCapColor(globe.polygonCapColor()).polygonStrokeColor(globe.polygonStrokeColor()).polygonAltitude(globe.polygonAltitude());
+    },
+    // Center the region and back away far enough to fit its farthest country.
+    flyTo(regionId) {
+      const countries = features.filter(feature => feature.regionId === regionId);
+      if (!countries.length) return;
+      const center = d3.geoCentroid({ type: 'FeatureCollection', features: countries });
+      const radius = Math.max(...countries.map(country => d3.geoDistance(center, d3.geoCentroid(country)) + Math.sqrt(d3.geoArea(country) / Math.PI)));
+      globe.pointOfView({ lat: center[1], lng: center[0], altitude: Math.min(1.9, Math.max(0.7, radius * 2.6)) }, moveTime);
+    },
+    zoomBy(factor) {
+      globe.pointOfView({ altitude: Math.min(2.6, Math.max(0.25, globe.pointOfView().altitude / factor)) }, moveTime / 3);
+    },
+    reset() { globe.pointOfView(home, moveTime); }
+  };
+}
+
+// Show the project regions on a globe and use one region record for every country interaction.
+async function setupMap() {
+  const container = document.querySelector('#world-globe');
+  if (!container) return;
+  const panel = document.querySelector('#region-panel');
+  const emptyPanel = panel.innerHTML;
 
   let regions;
   let world;
@@ -284,121 +347,84 @@ async function setupMap() {
   const roster = await getRoster(regions);
   const members = roster.members;
   renderRosterNotice(roster, regions);
-  const mapSvg = d3.select(svgElement);
-  const mapContent = mapSvg.select('#map-content');
   const tooltip = document.querySelector('#map-tooltip');
+  const regionButtons = document.querySelector('#region-buttons');
   const regionByCountry = new Map(regions.flatMap(region => region.countries.map(country => [country, region])));
-  let path;
   let selectedRegionId = null;
   let hoveredRegionId = null;
-  let zoomingToRegion = false;
-  let width = 0;
-  let height = 0;
-
-  const updateHighlight = () => {
-    mapContent.selectAll('.region-country')
-      .classed('is-highlighted', feature => feature.regionId === hoveredRegionId || feature.regionId === selectedRegionId);
-  };
-
-  const positionTooltip = event => {
-    const bounds = svgElement.parentElement.getBoundingClientRect();
-    tooltip.style.left = `${event.clientX - bounds.left + 12}px`;
-    tooltip.style.top = `${event.clientY - bounds.top + 12}px`;
-  };
-
-  const zoomBehavior = d3.zoom()
-    .scaleExtent([1, 8])
-    .on('zoom', event => mapContent.attr('transform', event.transform));
-
-  const zoomToRegion = (regionId, animate = true) => {
-    if (!path) return;
-    const regionFeatures = world.features.filter(feature => feature.regionId === regionId);
-    if (!regionFeatures.length) return;
-    const [[left, top], [right, bottom]] = path.bounds({ type: 'FeatureCollection', features: regionFeatures });
-    const regionWidth = Math.max(1, right - left);
-    const regionHeight = Math.max(1, bottom - top);
-    const scale = Math.max(1, Math.min(8, 0.78 / Math.max(regionWidth / width, regionHeight / height)));
-    const transform = d3.zoomIdentity
-      .translate(width / 2 - scale * (left + right) / 2, height / 2 - scale * (top + bottom) / 2)
-      .scale(scale);
-    zoomingToRegion = animate;
-    const transition = animate ? mapSvg.transition().duration(700).on('end.sift', () => { zoomingToRegion = false; }) : mapSvg;
-    transition.call(zoomBehavior.transform, transform);
-  };
-
-  const selectRegion = regionId => {
-    const index = regions.findIndex(region => region.id === regionId);
-    if (index < 0) return;
-    selectedRegionId = regionId;
-    hoveredRegionId = null;
-    tooltip.hidden = true;
-    mapContent.selectAll('.region-country').attr('aria-pressed', feature => String(feature.regionId === regionId));
-    updateHighlight();
-    renderRegion(regions[index], index, members);
-    zoomToRegion(regionId);
-  };
-
-  const drawMap = () => {
-    width = Math.max(320, Math.round(svgElement.getBoundingClientRect().width));
-    height = Math.round(width * 0.55);
-    mapSvg.attr('viewBox', `0 0 ${width} ${height}`).attr('width', width).attr('height', height);
-    path = d3.geoPath(d3.geoNaturalEarth1().fitExtent([[8, 10], [width - 8, height - 10]], world));
-    mapContent.selectAll('*').remove();
-    mapContent.selectAll('path')
-      .data(world.features)
-      .join('path')
-      .attr('class', feature => feature.regionId ? 'country region-country' : 'country neutral-country')
-      .attr('d', path)
-      .attr('fill', feature => feature.region?.color || '#d4d9d7')
-      .attr('data-region', feature => feature.regionId || null)
-      .attr('role', feature => feature.regionId ? 'button' : null)
-      .attr('tabindex', feature => feature.regionId ? 0 : null)
-      .attr('aria-label', feature => feature.region ? `${feature.properties.ADMIN}, ${feature.region.name}` : null)
-      .attr('aria-pressed', feature => feature.region ? 'false' : null)
-      .on('pointerenter', (event, feature) => {
-        if (!feature.region || zoomingToRegion) return;
-        hoveredRegionId = feature.regionId;
-        updateHighlight();
-        tooltip.textContent = feature.region.name;
-        tooltip.hidden = false;
-        positionTooltip(event);
-      })
-      .on('pointermove', (event, feature) => { if (feature.region) positionTooltip(event); })
-      .on('pointerleave', (event, feature) => {
-        if (!feature.region) return;
-        hoveredRegionId = null;
-        updateHighlight();
-        tooltip.hidden = true;
-      })
-      .on('click', (event, feature) => { if (feature.region) selectRegion(feature.regionId); })
-      .on('keydown', (event, feature) => {
-        if (feature.region && (event.key === 'Enter' || event.key === ' ')) {
-          event.preventDefault();
-          selectRegion(feature.regionId);
-        }
-      });
-    mapSvg.call(zoomBehavior).on('dblclick.zoom', null);
-    if (selectedRegionId) zoomToRegion(selectedRegionId, false);
-    else mapSvg.call(zoomBehavior.transform, d3.zoomIdentity);
-    updateHighlight();
-  };
+  let pointerInside = false;
+  let globe = null;
 
   world.features.forEach(feature => {
     feature.region = regionByCountry.get(feature.properties.ISO_A3) || null;
     feature.regionId = feature.region?.id || null;
   });
 
-  document.querySelector('#zoom-in').addEventListener('click', () => mapSvg.transition().duration(250).call(zoomBehavior.scaleBy, 1.4));
-  document.querySelector('#zoom-out').addEventListener('click', () => mapSvg.transition().duration(250).call(zoomBehavior.scaleBy, 0.72));
+  // The globe only reports a change of country, so leaving the globe itself is tracked with pointerInside.
+  const updateHighlight = () => {
+    const hovered = pointerInside ? regions.find(region => region.id === hoveredRegionId) : null;
+    tooltip.hidden = !hovered;
+    tooltip.textContent = hovered?.name || '';
+    container.classList.toggle('is-over-region', Boolean(hovered));
+    globe?.highlight([hovered?.id, selectedRegionId].filter(Boolean));
+    regionButtons.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.region === selectedRegionId)));
+  };
+
+  const selectRegion = regionId => {
+    const index = regions.findIndex(region => region.id === regionId);
+    if (index < 0) return;
+    selectedRegionId = regionId;
+    updateHighlight();
+    renderRegion(regions[index], index, members);
+    globe?.flyTo(regionId);
+  };
+
+  // Buttons reach every region by keyboard or screen reader, which a 3D canvas cannot do.
+  regionButtons.replaceChildren(...regions.map(region => {
+    const button = document.createElement('button');
+    const swatch = document.createElement('i');
+    button.type = 'button';
+    button.dataset.region = region.id;
+    swatch.style.background = region.color;
+    button.append(swatch, region.name);
+    button.addEventListener('click', () => selectRegion(region.id));
+    return button;
+  }));
+
+  container.addEventListener('pointermove', event => {
+    const bounds = container.parentElement.getBoundingClientRect();
+    tooltip.style.left = `${Math.min(event.clientX - bounds.left + 12, bounds.width - 130)}px`;
+    tooltip.style.top = `${event.clientY - bounds.top + 12}px`;
+    if (!pointerInside) { pointerInside = true; updateHighlight(); }
+  });
+  container.addEventListener('pointerleave', () => { pointerInside = false; updateHighlight(); });
+
+  const message = container.firstElementChild;
+  globe = createGlobe(container, world.features, {
+    onHover: regionId => {
+      if (regionId === hoveredRegionId) return;
+      hoveredRegionId = regionId;
+      updateHighlight();
+    },
+    onSelect: selectRegion
+  });
+  if (!globe) {
+    message.textContent = 'The 3D globe could not be shown in this browser. Choose a region below instead.';
+    container.replaceChildren(message);
+    container.classList.add('is-unavailable');
+    document.querySelector('.zoom-controls').hidden = true;
+    document.querySelector('.legend-hint').hidden = true;
+  }
+  updateHighlight();
+
+  document.querySelector('#zoom-in').addEventListener('click', () => globe?.zoomBy(1.4));
+  document.querySelector('#zoom-out').addEventListener('click', () => globe?.zoomBy(0.72));
   document.querySelector('#zoom-reset').addEventListener('click', () => {
     selectedRegionId = null;
-    hoveredRegionId = null;
-    tooltip.hidden = true;
+    panel.innerHTML = emptyPanel;
     updateHighlight();
-    mapSvg.transition().duration(500).call(zoomBehavior.transform, d3.zoomIdentity);
+    globe?.reset();
   });
-  window.addEventListener('resize', drawMap);
-  drawMap();
 }
 
 const DOCUMENT_TYPES = { interview: 'Interview', research: 'Research' };
