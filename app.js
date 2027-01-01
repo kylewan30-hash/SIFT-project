@@ -318,7 +318,7 @@ async function setupMap() {
         positionTooltip(event);
       })
       .on('pointermove', (event, feature) => { if (feature.region) positionTooltip(event); })
-      .on('pointerleave', feature => {
+      .on('pointerleave', (event, feature) => {
         if (!feature.region) return;
         hoveredRegionId = null;
         updateHighlight();
