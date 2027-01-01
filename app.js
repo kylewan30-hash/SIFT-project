@@ -130,6 +130,7 @@ function setupMemberForm() {
       secondChoiceRegion: form.elements.secondChoiceRegion.value,
       whyInterested: whyInput.value.trim(),
       consent: form.elements.consent.checked,
+      listingConsent: form.elements.listingConsent.checked,
       submittedAt: new Date().toISOString()
     };
     const submitButton = form.querySelector('[type="submit"]');
@@ -144,7 +145,9 @@ function setupMemberForm() {
       const result = await response.json();
       if (!response.ok || result.ok !== true) throw new Error('Submission was not accepted.');
       status.dataset.state = 'success';
-      status.textContent = "Thanks! Your submission is pending review. You'll appear on the map once approved.";
+      status.textContent = payload.listingConsent
+        ? "Thanks! Your submission is pending review. You'll appear on the map once approved."
+        : "Thanks! Your submission is pending review. You won't be listed on the public map.";
       form.reset();
       counter.textContent = '0 / 300';
       form.elements.specialty.dispatchEvent(new Event('change'));

@@ -26,17 +26,29 @@ All mission-page copy, including section labels and the call to action, is in `d
 
 ## Connect the member questionnaire
 
-1. Create a Google Sheet with a `Responses` tab and a `Public` tab. Set the `Responses` headers in this exact order: `submittedAt`, `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `approved`. This puts `firstName` in column B and `approved` in column J. If you already have response rows, move the existing values into this column order before using the updated script. Consent is checked by the script but is not saved in the response row.
+1. Create a Google Sheet with a `Responses` tab and a `Public` tab. Set the `Responses` headers in this exact order: `submittedAt`, `firstName`, `lastInitial`, `grade`, `specialty`, `interestLevel`, `firstChoiceRegion`, `secondChoiceRegion`, `whyInterested`, `approved`, `listingConsent`. This puts `firstName` in column B, `approved` in column J, and `listingConsent` in column K. If you already have response rows, move the existing values into this column order before using the updated script. Interview consent is checked by the script but is not saved in the response row. The separate, optional choice to appear on the public map is saved as `yes` or `no` in `listingConsent`. If your sheet already has the first ten headers, the script adds `listingConsent` to K1 with the next response.
 2. In the response spreadsheet, choose **Extensions > Apps Script** and paste the script below into the editor. Set `RESPONSE_SPREADSHEET_ID` to the ID in that spreadsheet's URL (the text between `/d/` and `/edit`).
 3. In Apps Script, choose **Deploy > New deployment > Web app**. Set **Execute as** to your account and select an access level that permits your intended student users to submit. Review your school’s privacy rules before making the deployment available. Authorize and deploy it.
 4. Open the deployed `/exec` URL in a browser. The health check should return JSON with `"ok": true`. If it returns `"ok": false`, verify the spreadsheet ID and that the deployment owner can edit that spreadsheet.
 5. After changing Apps Script code, update the deployment to a **New version** in **Deploy > Manage deployments**. Copy its web app URL ending in `/exec` into `CONFIG.FORM_ENDPOINT` at the top of `app.js` if the URL changed.
 6. On the `Public` tab, set the four headers in cells A1:D1 to `firstName`, `lastInitial`, `specialty`, and `region1`. Add these formulas in row 2:
-   - A2: `=IFNA(FILTER(Responses!B2:B, Responses!J2:J="yes"), "")` — copies first names from column B only for rows approved with `yes` in column J.
-   - B2: `=IFNA(FILTER(Responses!C2:C, Responses!J2:J="yes"), "")` — copies each approved member's last initial from column C.
-   - C2: `=IFNA(FILTER(Responses!E2:E, Responses!J2:J="yes"), "")` — copies each approved member's specialty from column E.
-   - D2: `=IFNA(FILTER(Responses!G2:G, Responses!J2:J="yes"), "")` — copies each approved member's first-choice region from column G. All four formulas return a blank instead of an error when no matching rows exist.
-7. Publish the `Public` tab as CSV: choose **File > Share > Publish to web**, select only `Public` and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`. This keeps grades, interest levels, second-choice regions, questionnaire answers, and consent records private. The map counts only members included by the approval-filtered public tab.
+   - A2: `=IFNA(FILTER(Responses!B2:B, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies first names from column B only for rows with `yes` in both column J (approved by you) and column K (the member agreed to be listed).
+   - B2: `=IFNA(FILTER(Responses!C2:C, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's last initial from column C.
+   - C2: `=IFNA(FILTER(Responses!E2:E, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's specialty from column E.
+   - D2: `=IFNA(FILTER(Responses!G2:G, Responses!J2:J="yes", Responses!K2:K="yes"), "")` — copies each approved and consenting member's first-choice region from column G. All four formulas return a blank instead of an error when no matching rows exist.
+7. Publish the `Public` tab as CSV: choose **File > Share > Publish to web**, select only `Public` and **Comma-separated values (.csv)**, then publish. Put the resulting CSV URL in `CONFIG.MEMBERS_CSV_URL` in `app.js`. This keeps grades, interest levels, second-choice regions, questionnaire answers, and consent records private. The map counts only members who are both approved and agreed to be listed. Never type `yes` in column K for someone who has not agreed.
+
+### Update an existing sheet and script
+
+Do these steps in order, and publish the updated `join.html` and `app.js` last. Otherwise the old script would discard a member's choice not to be listed.
+
+1. Open the response spreadsheet and choose **Extensions > Apps Script**.
+2. Replace all the code in the editor with the script below, check that `RESPONSE_SPREADSHEET_ID` is your sheet's ID, and save.
+3. Choose **Deploy > Manage deployments**, select the pencil icon, set **Version** to **New version**, and choose **Deploy**. Editing the existing deployment keeps the same URL, so `app.js` does not need to change.
+4. In the `Responses` tab, type `listingConsent` in cell K1. Members who joined earlier were never asked, so ask each of them and type `yes` in column K only for those who agree.
+5. In the `Public` tab, replace the formulas in A2:D2 with the four in step 6 above. Anyone without `yes` in column K leaves the map.
+6. Publish the updated website, then send a test response with the made-up first name `=1+1`. The sheet should show `=1+1`, not `2`. Delete the test row afterwards.
+7. Choose **Share** in the spreadsheet. Its ID is in this public README, so **General access** should be **Restricted**, and only people who need the responses should be listed.
 
 The roster CSV must have a header row with `firstName`, `lastInitial`, `specialty`, and `region1`. Region values may be the region id (for example `south-america`) or its displayed name. If the roster URL is blank, still a placeholder, empty, or unavailable, each selected region shows `No members yet.` and a `0 of 3 spots filled` capacity indicator.
 
@@ -65,16 +77,16 @@ function doPost(e) {
     // Read the JSON text sent by the website and turn it into a JavaScript object.
     var data = JSON.parse(e.postData.contents);
 
-    // Keep the response columns explicit and put approval in column J.
+    // Keep the response columns explicit and put approval in column J and map consent in column K.
     var headers = [
       'submittedAt', 'firstName', 'lastInitial', 'grade', 'specialty',
-      'interestLevel', 'firstChoiceRegion', 'secondChoiceRegion', 'whyInterested', 'approved'
+      'interestLevel', 'firstChoiceRegion', 'secondChoiceRegion', 'whyInterested', 'approved', 'listingConsent'
     ];
 
     // Require the basic fields and confirmed consent before saving a response.
     if (!data.firstName || !data.lastInitial || !data.grade || !data.specialty ||
         !data.firstChoiceRegion || !data.secondChoiceRegion || data.consent !== true ||
-        Number(data.interestLevel) < 1 || Number(data.interestLevel) > 5 ||
+        !(Number(data.interestLevel) >= 1 && Number(data.interestLevel) <= 5) ||
         String(data.whyInterested || '').length > 300 ||
         data.firstChoiceRegion === data.secondChoiceRegion) {
       return jsonResponse({ ok: false, message: 'Required fields are missing.' });
@@ -85,16 +97,24 @@ function doPost(e) {
     var sheet = spreadsheet.getSheetByName('Responses');
     if (!sheet) sheet = spreadsheet.insertSheet('Responses');
     if (sheet.getLastRow() === 0) sheet.appendRow(headers);
+    // Sheets made before map consent existed have ten columns; add the new header.
+    if (sheet.getMaxColumns() < headers.length) {
+      sheet.insertColumnsAfter(sheet.getMaxColumns(), headers.length - sheet.getMaxColumns());
+    }
+    var lastHeader = sheet.getRange(1, headers.length);
+    if (lastHeader.getValue() === '') lastHeader.setValue(headers[headers.length - 1]);
     var currentHeaders = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
     if (headers.some(function (header, index) { return currentHeaders[index] !== header; })) {
       throw new Error('Responses headers must be: ' + headers.join(', '));
     }
 
-    // Consent is validated above but not stored; approval is blank until reviewed.
+    // Interview consent is validated above but not stored; approval is blank until reviewed.
+    // Anything other than a clear yes to the public map is saved as 'no'.
     var row = [
       data.submittedAt || '', data.firstName, data.lastInitial, data.grade, data.specialty,
-      data.interestLevel, data.firstChoiceRegion, data.secondChoiceRegion, data.whyInterested, ''
-    ];
+      data.interestLevel, data.firstChoiceRegion, data.secondChoiceRegion, data.whyInterested, '',
+      data.listingConsent === true ? 'yes' : 'no'
+    ].map(asPlainText);
     sheet.appendRow(row);
     SpreadsheetApp.flush();
 
@@ -105,6 +125,14 @@ function doPost(e) {
     console.error(error.stack || error);
     return jsonResponse({ ok: false, message: 'Could not save this response.' });
   }
+}
+
+// Sheets can run text starting with =, +, - or @ as a formula. A leading apostrophe
+// tells Sheets to keep the answer as plain text.
+function asPlainText(value) {
+  if (typeof value === 'number') return value;
+  var text = String(value === null || value === undefined ? '' : value);
+  return /^\s*[=+\-@]/.test(text) ? "'" + text : text;
 }
 
 // Open the configured spreadsheet and fail clearly if the setup is incomplete.
