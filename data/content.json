@@ -1,6 +1,9 @@
 {
   "headline": "Student-led interviews for a more transparent world.",
-  "introVideo": "",
+  "introVideo": "intro.mp4",
+  "introVideoPoster": "art/intro-poster.jpg",
+  "introVideoHasSound": false,
+  "introVideoDescription": "Intro film. Five regions, one question. South America: follow the records. India: ask the people. North Africa: check the sources. Southeast Asia: connect the dots. Eastern Europe: share the lessons. How do we stop corruption?",
   "introVideoNote": "Intro video coming soon",
   "globeTitle": "Where we work",
   "missionLabel": "Mission",

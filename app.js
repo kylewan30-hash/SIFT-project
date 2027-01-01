@@ -71,31 +71,37 @@ async function setupContent() {
 function setupIntro(content) {
   const intro = document.querySelector('#intro');
   const toggle = document.querySelector('#intro-toggle');
-  const player = content.introVideo ? createIntroVideo(content.introVideo) : createIntroPicture();
+  const player = content.introVideo ? createIntroVideo(content, onEnd) : createIntroPicture();
   let playing = !reducedMotion;
+  let ended = false;
   let visible = true;
   const update = () => {
-    toggle.textContent = playing ? 'Pause' : 'Play';
+    toggle.textContent = playing ? 'Pause' : ended ? 'Replay' : 'Play';
     if (playing && visible) player.play();
     else player.pause();
   };
-  toggle.addEventListener('click', () => { playing = !playing; update(); });
+  // The video plays once and holds its last frame.
+  function onEnd() { playing = false; ended = true; update(); }
+  toggle.addEventListener('click', () => { playing = !playing; ended = false; update(); });
   new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; update(); }).observe(intro);
   update();
 }
 
 // The video starts muted because browsers block autoplay with sound.
-function createIntroVideo(source) {
+function createIntroVideo(content, onEnd) {
   const video = document.createElement('video');
   const sound = document.querySelector('#intro-sound');
-  video.src = source;
+  video.src = content.introVideo;
+  if (content.introVideoPoster) video.poster = content.introVideoPoster;
   video.muted = true;
-  video.loop = true;
   video.playsInline = true;
   video.className = 'intro-video';
+  video.setAttribute('aria-label', content.introVideoDescription || 'Intro video');
+  video.addEventListener('ended', onEnd);
   document.querySelector('#intro-picture').replaceWith(video);
+  document.querySelector('#intro').classList.add('has-video');
   document.querySelector('#intro-note').hidden = true;
-  sound.hidden = false;
+  sound.hidden = content.introVideoHasSound === false;
   sound.addEventListener('click', () => {
     video.muted = !video.muted;
     sound.textContent = video.muted ? 'Turn sound on' : 'Turn sound off';
