@@ -18,11 +18,11 @@ Browsers keep old copies of these files for a while, which can break a page that
 
 ## Edit the text on the main page
 
-The headline, mission, standards, and sign-up wording are in `data/content.json`.
+The headline, mission, standards, and sign-up wording are in `data/content.json`. `missionHighlights` lists the phrases marked in pink. Each one must match words in `mission` exactly, or it is not marked.
 
 ## Add the intro video
 
-Until there is a video, the opening screen shows a page of covered text that uncovers itself.
+Until there is a video, the opening screen shows the microphone picture.
 
 1. Export the video as an MP4 (H.264). Keep it short and under 25 MB, the limit for uploading through the GitHub website.
 2. Upload it to this repository, for example as `intro.mp4`. The repository is public, so make sure everyone shown has agreed to appear.
@@ -244,5 +244,9 @@ The site intentionally does not collect last names, email addresses, phone numbe
 - `index.html`: intro, 3D globe with regional teams, public documents, mission, and the link to the sign-up form.
 - `join.html`: validated member-interest form.
 - `map.html` and `documents.html`: forward old links to the matching part of `index.html`.
+
+## Look
+
+Colors and type are at the top of `styles.css`. The fonts, Schibsted Grotesk and Source Serif 4, are free to use and stored in `vendor/` with their licenses. The microphone and courthouse pictures in `art/` were made for this project, so they need no credit.
 
 Phase 2 work such as essays, themes, and handbooks is not included.

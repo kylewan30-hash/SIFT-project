@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e8eae9">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="SIFT Project: student-led interviews for a more transparent world.">
   <title>SIFT Project</title>
-  <link rel="preload" href="vendor/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="app.js?v=4" defer></script>
+  <link rel="preload" href="vendor/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script src="app.js?v=5" defer></script>
 </head>
 <body data-page="home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,9 +22,9 @@
     </nav>
   </header>
   <main id="main">
-    <!-- The intro video goes here. Set "introVideo" in data/content.json; until then the wall of covered text plays. -->
+    <!-- The intro video goes here. Set "introVideo" in data/content.json; until then the microphone picture shows. -->
     <section class="intro" id="intro" aria-label="Introduction">
-      <div class="intro-wall" id="intro-wall" aria-hidden="true"></div>
+      <div class="intro-picture" id="intro-picture"><img src="art/microphone.webp" alt="" width="940" height="2826"></div>
       <h1 class="intro-headline"><span data-content="headline">Student-led interviews for a more transparent world.</span></h1>
       <div class="intro-bar">
         <p id="intro-note" data-content="introVideoNote">Intro video coming soon</p>
@@ -66,6 +66,7 @@
     </section>
 
     <section class="mission-section" id="mission" aria-labelledby="mission-title">
+      <img class="mission-picture" src="art/courthouse.webp" alt="" width="1700" height="1142" loading="lazy">
       <h2 id="mission-title" data-content="missionLabel">Mission</h2>
       <p class="mission-copy" data-content="mission"></p>
       <div class="mission-row">
